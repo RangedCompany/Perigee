@@ -32,12 +32,13 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await expect(page.getByRole("heading", {name: "Fonderie orbitale"})).toHaveCount(0);
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
   const reserves = page.getByRole("banner", {name: "Réserves de la colonie"});
-  await expect(reserves.getByText("500", {exact: true})).toHaveCount(2);
+  const stocks = reserves.locator(".reserve-details > div > strong");
+  await expect(stocks).toHaveText(["500", "500", "0"]);
   await first.click();
   await expect(page.getByText("Niveau 1 en construction")).toBeVisible();
-  await expect(reserves.getByText("405", {exact: true})).toBeVisible();
+  await expect(stocks.first()).toHaveText("405");
   await page.getByRole("button", {name: "Annuler"}).click();
-  await expect(reserves.getByText("500", {exact: true})).toHaveCount(2);
+  await expect(stocks).toHaveText(["500", "500", "0"]);
   await first.click();
   await expect(page.getByText("Niveau 1 en construction")).toBeVisible();
 
@@ -200,4 +201,21 @@ test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, re
   await expect(page.getByRole("heading", {name: "Système [1 : 1]"})).toBeVisible();
   await page.getByRole("button", {name: "Ma planète", exact: true}).click();
   await expect(page.getByRole("table").getByRole("button", {name: "Aster"})).toBeVisible();
+});
+
+test("abrège les stocks et conserve leur valeur exacte au survol", async ({page, request}) => {
+  const {id} = await (await request.post("/api/universes", {
+    data: {name: "Grands montants", seed: "stocks", mode: "custom",
+      settings: {economy_speed: 1000, global_speed: 1000, storage: 1000}},
+  })).json();
+  await request.post(`/api/universes/${id}/clock`, {data: {paused: true, rate: 1}});
+  const snapshot = await (await request.post(`/api/universes/${id}/advance`, {data: {seconds: 250}})).json();
+  const exact = new Intl.NumberFormat("fr-FR").format(BigInt(snapshot.colonies[0].stocks[0]));
+  await page.goto("/#industry");
+  await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
+  const reserve = page.locator('[aria-describedby="reserve-alloy"]');
+  await expect(reserve.getByText("2M", {exact: true})).toBeVisible();
+  await expect(reserve.getByTitle(exact, {exact: true})).toBeVisible();
+  await reserve.hover();
+  await expect(page.getByRole("tooltip")).toContainText(exact);
 });

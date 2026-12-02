@@ -4,6 +4,7 @@
 
 - Miniatures de 58 × 34 pixels et file de dix chantiers sur deux rangées à 1280 × 720.
 - Capacité des bastions doublée à chaque niveau et messages ciblés quand un chantier dépasse le plafond.
+- Montants abrégés dans les vues compactes, avec les valeurs exactes au survol.
 
 ## Illustrations et fusion
 

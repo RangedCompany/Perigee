@@ -3,10 +3,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { CONSTRUCTION_LIMIT, type Action, type Asset, type BuildingEffect, type Colony, type GalaxySystem,
   type Offer, type Snapshot, type World, type WorldSummary } from "../../packages/shared/index.js";
 import { serverFactors, universePresets, type PresetId } from "../../packages/game-data/universe-presets.js";
+import { compactAmount, exactAmount as qty } from "./amount.js";
 import "./style.css";
 
 const number = new Intl.NumberFormat("fr-FR");
-const qty = (value: string | bigint) => number.format(BigInt(value));
 const coords = (colony: Colony) => `${colony.galaxy} : ${colony.system} : ${colony.position}`;
 const resources = ["alloy", "silica", "volatiles"] as const;
 const resourceNames = {alloy: "Alliage", silica: "Silice", volatiles: "Volatils", energy: "Énergie"};
@@ -46,7 +46,17 @@ function readableRate(value: string) {
   return `${negative ? "−" : ""}${qty(scaled / 1000n)}${decimals ? `,${decimals}` : ""}`;
 }
 
-const signedRate = (rate: string) => `${rate.startsWith("-") ? "" : "+"}${qty(rate)}`;
+function Amount({value}: {value: string | bigint}) {
+  const exact = qty(value);
+  const compact = compactAmount(value);
+  return exact === compact ? exact : <span title={exact}>
+    <span aria-hidden="true">{compact}</span><span className="sr-only">{exact}</span>
+  </span>;
+}
+
+function SignedAmount({value}: {value: string}) {
+  return <>{!value.startsWith("-") && "+"}<Amount value={value} /></>;
+}
 
 function energyShortfall(value: string) {
   const [numerator, denominator = 1n] = value.split("/").map(BigInt);
@@ -99,10 +109,11 @@ function Resources({colony}: {colony?: Colony}) {
         const tooltip = `reserve-${resource}`;
         return <div className="reserve reserve-details" key={resource} tabIndex={0} aria-describedby={tooltip}>
           <ResourceIcon resource={resource} />
-          <div><small>{resourceNames[resource]}</small><strong>{qty(colony.stocks[index])}</strong></div>
-          {colony.hourly[index] !== "0" && <span className="income">{signedRate(colony.hourly[index])}/h</span>}
+          <div><small>{resourceNames[resource]}</small><strong><Amount value={colony.stocks[index]} /></strong></div>
+          {colony.hourly[index] !== "0" && <span className="income"><SignedAmount value={colony.hourly[index]} />/h</span>}
           <div className="reserve-tooltip" role="tooltip" id={tooltip}>
-            <dl><div><dt>Production / h</dt><dd>{readableRate(detail.per_hour)}</dd></div>
+            <dl><div><dt>En réserve</dt><dd>{qty(colony.stocks[index])}</dd></div>
+              <div><dt>Production / h</dt><dd>{readableRate(detail.per_hour)}</dd></div>
               <div><dt>Production / min</dt><dd>{readableRate(detail.per_minute)}</dd></div>
               <div><dt>Capacité maximale</dt><dd>{qty(colony.capacity[index])}</dd></div>
               <div><dt>Plein dans</dt><dd>{fill === 0 ? "Plein" : fill === null
@@ -113,8 +124,8 @@ function Resources({colony}: {colony?: Colony}) {
         </div>;
       })}
       <div className="reserve"><ResourceIcon resource="energy" />
-        <div><small>Énergie</small><strong>{qty(rationalFloor(colony.power.generated))}
-          <small> / {qty(rationalFloor(colony.power.demand))}</small></strong></div>
+        <div><small>Énergie</small><strong><Amount value={rationalFloor(colony.power.generated)} />
+          <small> / <Amount value={rationalFloor(colony.power.demand)} /></small></strong></div>
         {colony.power.demand !== "0" && <span className="income">{colony.power.efficiency} %</span>}</div>
     </> : <div className="header-title">Commandement orbital</div>}
   </header>;
@@ -123,7 +134,7 @@ function Resources({colony}: {colony?: Colony}) {
 function Cost({values, label}: {values: string[]; label: string}) {
   return <ul className="costs" aria-label={label}>{resources.map((resource, index) => values[index] !== "0" &&
     <li key={resource} title={resourceNames[resource]}><ResourceIcon resource={resource} />
-      <span className="sr-only">{resourceNames[resource]} </span><strong>{qty(values[index])}</strong></li>)}</ul>;
+      <span className="sr-only">{resourceNames[resource]} </span><strong><Amount value={values[index]} /></strong></li>)}</ul>;
 }
 
 function Queue({world, colony, send, sampled, showResourceLink = false}: {
@@ -183,8 +194,8 @@ function Overview({snapshot, colony, art, sampled, send}: {
         <tbody>{resources.map((resource, index) => <tr key={resource}><th scope="row">
           <span className="resource-label"><ResourceIcon resource={resource} />{resourceNames[resource]}</span>
         </th>
-          <td>{qty(colony.stocks[index])}</td><td>{qty(colony.capacity[index])}</td>
-          <td>{signedRate(colony.hourly[index])}</td></tr>)}</tbody></table></section>
+          <td><Amount value={colony.stocks[index]} /></td><td><Amount value={colony.capacity[index]} /></td>
+          <td><SignedAmount value={colony.hourly[index]} /></td></tr>)}</tbody></table></section>
     <section className="panel inset"><h2>Multiplicateurs d’univers</h2>
       <Multipliers values={snapshot.universe.settings} />
       {snapshot.universe.rule_version === 1 && <p className="detail">Règles v1 · l’économie accélère uniquement la production.</p>}
@@ -234,7 +245,7 @@ function BuildingCard({colony, building, art, send}: {colony: Colony; building: 
           const label = `${resourceNames[resource]}${kind === "storage" ? " · stockage" : kind === "consumption" ? " · consommation" : ""}`;
           return <li className={kind === "consumption" ? "fuel-cost" : undefined} key={`${kind}-${resource}`} title={label}>
             <ResourceIcon resource={resource} /><span className="sr-only">{label} </span>
-            <strong>{kind === "consumption" ? "−" : "+"}{qty(amount)}</strong>
+            <strong>{kind === "consumption" ? "−" : "+"}<Amount value={amount} /></strong>
             {(kind === "production" || kind === "consumption") && <small>/h</small>}</li>;
         })}
       </ul>}
