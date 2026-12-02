@@ -145,18 +145,22 @@ function Queue({world, colony, send, sampled, showResourceLink = false}: {
     {count === 0 ? <div className="queue-body idle"><span>File vide</span>
       {showResourceLink && <a href="#industry">Ouvrir les ressources ↗</a>}</div> :
       <><ol className="queue-list" aria-label="Chantiers programmés">
-        {event && <li className="queue-body"><div><strong>{name(event.payload.building)}</strong>
-          <small>{event.payload.operation === "demolish" ? `Démolition vers le niveau ${event.payload.level}`
-            : `Niveau ${event.payload.level} en construction`}</small></div>
-          <time className="countdown">{remaining(event.due_ms)}</time>
-          <button className="quiet" onClick={() => send("cancel", {colony: colony.id, event: event.id})}>Annuler</button></li>}
+        {event && <li className="queue-body"><div className="queue-job">
+          <strong title={name(event.payload.building)}>{name(event.payload.building)}</strong>
+          <span className="sr-only">{event.payload.operation === "demolish" ? `Démolition vers le niveau ${event.payload.level}`
+            : `Niveau ${event.payload.level} en construction`}</span>
+          <small><span>{event.payload.operation === "demolish" ? "▼ " : ""}Niv. {event.payload.level} · </span>
+            <time className="countdown">{remaining(event.due_ms)}</time></small></div>
+          <button className="quiet queue-dismiss" aria-label="Annuler" title="Annuler"
+            onClick={() => send("cancel", {colony: colony.id, event: event.id})}>×</button></li>}
         {colony.queued.map(job => <li className="queue-body" key={job.id}>
-          <div><strong>{job.operation === "demolish" && "Démolir · "}{name(job.building)} · niv. {job.level}</strong>
-            <small>{job.start_ms === null ? "En attente" : `Départ dans ${remaining(job.start_ms)}`}</small></div>
-          {job.warning && <span className="warning-icon queue-warning" title={job.warning}
+          <div className="queue-job"><strong title={name(job.building)}>{name(job.building)}</strong>
+            <small title="Délai avant démarrage">{job.operation === "demolish" ? "▼ " : ""}Niv. {job.level} · {job.start_ms === null
+              ? "En attente" : remaining(job.start_ms)}</small></div>
+          <div className="queue-actions">{job.warning && <span className="warning-icon queue-warning" title={job.warning}
             role="img" aria-label={job.warning}>!</span>}
-          <button className="quiet" aria-label={`Retirer ${name(job.building)} niveau ${job.level}`}
-            onClick={() => send("cancelQueued", {colony: colony.id, event: job.id})}>Retirer</button>
+          <button className="quiet queue-dismiss" aria-label={`Retirer ${name(job.building)} niveau ${job.level}`} title="Retirer"
+            onClick={() => send("cancelQueued", {colony: colony.id, event: job.id})}>×</button></div>
         </li>)}
       </ol><div className="queue-total"><strong title="Inclut le chantier en cours, déjà payé.">Coût total</strong>
         <Cost values={colony.construction_total} label="Coût total de la file" /></div></>}
@@ -206,16 +210,24 @@ function ProductionControl({colony, building, saved, send}: {colony: number; bui
 function BuildingCard({colony, building, art, send}: {colony: Colony; building: Offer; art: Asset[]; send: Send}) {
   const level = colony.levels[building.id] ?? 0;
   const demolition = building.demolition;
+  const prerequisites = Object.entries(building.requires)
+    .map(([id, minimum]) => `${colony.buildings.find(item => item.id === id)?.name} niv. ${minimum}`);
   const actionLabel = colony.construction || colony.queued.length || building.funding_warning
     ? "Ajouter à la file" : "Construire";
   return <article className={`card ${building.kind}`}>
-    <div className="card-art" aria-hidden="true"><Picture art={art} id={building.id} /></div>
-    <div className="card-body"><div className="card-title"><h2>{building.name}</h2><span>Niv. {level}</span></div>
-      <p>{building.description}</p>
+    <header className="card-header">
+      <div className="card-art" aria-hidden="true"><Picture art={art} id={building.id} /></div>
+      <div className="card-title"><h2>{building.name}</h2><span>Niv. {level}</span></div>
+      <details className="card-disclosure">
+        <summary aria-label={`Détails de ${building.name}`} title="Détails">i</summary>
+        <div className="card-popover"><p>{building.description}</p>
+          {prerequisites.length > 0 && <p>Requiert {prerequisites.join(", ")}</p>}
+          {building.reason && <p>{building.reason}</p>}
+        </div>
+      </details>
+    </header>
+    <div className="card-metrics">
       <Cost values={building.cost} label="Coût de construction" />
-      <p className="detail">{duration(building.duration_ms)} · Niveau {building.next_level}</p>
-      {Object.keys(building.requires).length > 0 && <p className="detail">Requiert {Object.entries(building.requires)
-        .map(([id, minimum]) => `${colony.buildings.find(item => item.id === id)?.name} niv. ${minimum}`).join(", ")}</p>}
       {building.effects.length > 0 && <ul className="gains" aria-label={building.effects.some(effect => effect.kind === "consumption")
         ? "Effets au prochain niveau" : "Gains au prochain niveau"}>
         {building.effects.map(({resource, amount, kind}) => {
@@ -226,28 +238,32 @@ function BuildingCard({colony, building, art, send}: {colony: Colony; building: 
             {(kind === "production" || kind === "consumption") && <small>/h</small>}</li>;
         })}
       </ul>}
-      {building.energy_deficit && <p className="power-hint">
+    </div>
+    <div className="card-actions">
+      <time className="detail" title={`Durée pour le niveau ${building.next_level}`}>{duration(building.duration_ms)}</time>
+      {building.energy_deficit && <span className="power-hint" title="Énergie après travaux">
         <span className="warning-icon" aria-hidden="true">!</span>
-        <span>Énergie après travaux <strong>{energyShortfall(building.energy_deficit)}</strong></span>
-      </p>}
-      {!building.legacy && <div className="build-action">
+        <span className="sr-only">Énergie après travaux </span><strong>{energyShortfall(building.energy_deficit)}</strong>
+      </span>}
+      {!building.legacy && <div className="build-action" title={building.reason ?? undefined}>
         <button disabled={Boolean(building.reason)} aria-label={`${actionLabel} ${building.name} niveau ${building.next_level}`}
           onClick={() => send("build", {colony: colony.id, building: building.id, level: building.next_level})}>
-          {actionLabel}
+          {actionLabel === "Construire" ? "Construire" : "Ajouter"}
         </button>
         {building.funding_warning && <span className="warning-icon queue-warning" role="img"
           title="Le chantier devra attendre les réserves ou la résolution de la file."
           aria-label="Démarrage à vérifier">!</span>}
       </div>}
-      {building.reason && <p className="detail">{building.reason}</p>}
-      {level > 0 && demolition && <details className="demolition">
-        <summary>Démolir un niveau</summary>
-        <p>Vers le niveau {demolition.level} · {duration(demolition.duration_ms)}</p>
-        <Cost values={demolition.cost} label="Coût de démolition" />
-        <button className="quiet" disabled={Boolean(demolition.reason)}
-          onClick={() => send("demolish", {colony: colony.id, building: building.id, level: demolition.level})}>
-          Programmer la démolition
-        </button>
+      {level > 0 && demolition && <details className="card-disclosure demolition">
+        <summary aria-label="Démolir un niveau" title="Démolir un niveau">−</summary>
+        <div className="card-popover">
+          <p>Vers le niveau {demolition.level} · {duration(demolition.duration_ms)}</p>
+          <Cost values={demolition.cost} label="Coût de démolition" />
+          <button className="quiet" disabled={Boolean(demolition.reason)}
+            onClick={() => send("demolish", {colony: colony.id, building: building.id, level: demolition.level})}>
+            Programmer la démolition
+          </button>
+        </div>
       </details>}
     </div></article>;
 }
@@ -559,6 +575,7 @@ function App() {
       <label className="world-label" htmlFor="world">Univers</label>
       <select id="world" value={selected ?? 0} disabled={busy} onChange={event => {
         const id = Number(event.target.value);
+        if (id === selected) return;
         ++revision.current;
         setSelected(id);
         setError("");
@@ -578,7 +595,7 @@ function App() {
       <div className="rail-footer"><span /> Simulation locale</div>
     </aside>
     <div className="deck"><Resources colony={colony} /><div id="notice" role="status">{error}</div>
-      <main aria-busy={loading}>
+      <main aria-busy={loading} className={page === "industry" || page === "facilities" ? "development-view" : undefined}>
         {loading ? <p>Connexion au serveur local…</p> :
           page === "setup" || !state || !colony ? <Setup art={art} submit={data => void mutate("create", data)} showError={setError} busy={busy} /> :
           page === "overview" ? <Overview snapshot={state} colony={colony} art={art} sampled={sampled} send={send} /> :

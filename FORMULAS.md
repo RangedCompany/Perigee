@@ -11,7 +11,7 @@ Le [registre versionné](packages/game-data/index.ts) définit les règles de P�
 | Demande d’énergie | `somme(demande du bâtiment × niveau × rendement) × coefficient de demande`. | Le rendement demandé est un entier de 0 à 100 %, converti en fraction. |
 | Efficacité | `min(1, énergie produite / demande)`. | Demande nulle donne 1. L’efficacité s’applique à l’industrie. |
 | Production horaire | `(base de la colonie + industrie × efficacité) × G × vitesse économique × coefficient de la ressource`. | Les fractions restent exactes dans le moteur. Affichage à l’entier inférieur. |
-| Capacité | `plancher((base + somme(capacité de bâtiment × niveau)) × coefficient de stockage)`. | La production s’arrête au plafond. Le remboursement d’un chantier peut le dépasser. |
+| Capacité | `plancher((base × 2^niveau_du_bastion_spécialisé + bonus_du_bastion_polyvalent) × coefficient_de_stockage)`. | La capacité de chaque ressource couvre au minimum le coût du prochain niveau de son propre bastion dans cette ressource. La production s’arrête au plafond. Le remboursement d’un chantier peut le dépasser. |
 | Stock | `min(capacité, stock + taux horaire × durée_ms / 3 600 000)`. | Si le stock est déjà au-dessus du plafond, il est conservé. Chaque événement fixe une nouvelle borne d’intégration. |
 | Temps simulé | `temps courant + délai mural admissible × accélération temporaire + avance manuelle`. | Pause bloque le temps mural. L’avance manuelle fonctionne en pause. Le délai hors ligne est limité avant application de l’accélération. |
 

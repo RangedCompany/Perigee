@@ -31,6 +31,7 @@ export interface Building {
   power: number;
   volatileFuel?: boolean;
   capacity: Triple<number>;
+  storageResource?: 0 | 1 | 2;
   requires: Record<string, number>;
   legacy?: boolean;
 }

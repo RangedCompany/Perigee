@@ -24,7 +24,7 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await expect(gains.getByRole("listitem")).toHaveCount(1);
   await expect(gains.getByText("+48", {exact: true})).toBeVisible();
   await expect(gains.locator(".resource-icon.alloy")).toBeVisible();
-  await expect(foundry.getByText("Énergie après travaux")).toContainText("−9");
+  await expect(foundry.getByTitle("Énergie après travaux")).toContainText("−9");
   await expect(page.getByRole("heading", {name: "Atelier de fabrication"})).toHaveCount(0);
   await page.screenshot({path: testInfo.outputPath("ressources.png")});
   await page.getByRole("link", {name: "Installations", exact: true}).click();
@@ -59,7 +59,7 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await expect(page.getByRole("button", {name: "Appliquer"})).toBeDisabled();
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
   await expect(page.getByRole("slider")).toHaveCount(0);
-  await expect(foundry.getByText("Énergie après travaux")).toHaveCount(0);
+  await expect(foundry.getByTitle("Énergie après travaux")).toHaveCount(0);
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
 });
@@ -94,7 +94,7 @@ test("détail des réserves au survol et démolition depuis la fiche", async ({p
   });
   await request.post(`${address}/advance`, {data: {seconds: 36}});
   const foundry = page.getByRole("article").filter({has: page.getByRole("heading", {name: "Fonderie orbitale"})});
-  await foundry.getByText("Démolir un niveau", {exact: true}).click();
+  await foundry.getByLabel("Démolir un niveau", {exact: true}).click();
   await expect(foundry.getByRole("list", {name: "Coût de démolition"})).toBeVisible();
   await foundry.getByRole("button", {name: "Programmer la démolition"}).click();
   await expect(page.getByText("Démolition vers le niveau 0")).toBeVisible();
@@ -150,7 +150,8 @@ test("choix de Hubble et multiplicateurs affichés dans la partie", async ({page
   await expect(page.getByText("×5", {exact: true})).toHaveCount(3);
 });
 
-test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, request}) => {
+test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, request}, testInfo) => {
+  await page.setViewportSize({width: 1280, height: 720});
   const {id} = await (await request.post("/api/universes", {
     data: {name: "Navigation", seed: "secteur", mode: "custom", settings: {galaxies: 3, systems: 25, positions: 12}},
   })).json();
@@ -173,6 +174,20 @@ test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, re
   await expect(page.getByRole("list", {name: "Chantiers programmés"}).getByRole("img", {name: /Réserves insuffisantes/})).toBeVisible();
   await page.getByRole("button", {name: "Retirer Fonderie orbitale niveau 4"}).click();
   await expect(page.getByRole("heading", {name: /File de construction 3 \/ 10/})).toBeVisible();
+  for (let level = 4; level <= 10; level++) {
+    await page.getByRole("button", {name: `Ajouter à la file Fonderie orbitale niveau ${level}`, exact: true}).click();
+  }
+  await expect(page.getByRole("heading", {name: /File de construction 10 \/ 10/})).toBeVisible();
+  const layout = await page.evaluate(() => ({
+    height: document.documentElement.scrollHeight,
+    viewport: window.innerHeight,
+    thumbnail: document.querySelector(".card-art")?.getBoundingClientRect().width,
+    sections: [...document.querySelectorAll("main > section")].map(node => [node.querySelector("h2")?.textContent,
+      node.getBoundingClientRect().height, node.getBoundingClientRect().width]),
+  }));
+  await page.screenshot({path: testInfo.outputPath("ressources-compactes.png")});
+  expect(layout.height, JSON.stringify(layout.sections)).toBe(layout.viewport);
+  expect(layout.thumbnail).toBeLessThan(80);
   await page.getByRole("link", {name: "Galaxie", exact: true}).click();
   await expect(page.getByRole("table").getByRole("button", {name: "Aster"})).toBeVisible();
   await page.getByLabel("Galaxie", {exact: true}).fill("3");

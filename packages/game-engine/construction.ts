@@ -1,10 +1,12 @@
-import { accrue, constructionCost, constructionTime, HOUR, produceStocks, productionTimeline } from "../formulas/index.js";
+import { accrue, constructionCost, constructionTime, HOUR, produceStocks, productionTimeline, storageCapacity } from "../formulas/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import type { Registry } from "../game-data/index.js";
 import { MAX_MS, type Building, type ConstructionOperation, type Settings } from "../shared/index.js";
 
 type Site = {position: number; temperature: number; percentages: Record<string, number>; fields: number};
 export type Cursor = {time: number | null; levels: Record<string, number>; stocks: Fraction[]};
+const resourceNames = ["alliage", "silice", "volatils"];
+const amount = new Intl.NumberFormat("fr-FR");
 
 export function quote(rules: Registry, settings: Settings, site: Site, cursor: Cursor, building: Building,
   operation: ConstructionOperation = "build") {
@@ -24,6 +26,11 @@ export function quote(rules: Registry, settings: Settings, site: Site, cursor: C
     reason = "Prérequis incomplets.";
   } else if (duration > BigInt(MAX_MS - (cursor.time ?? 0))) {
     reason = "L’échéance dépasse la plage de l’horloge.";
+  }
+  if (!reason) {
+    const capacity = storageCapacity(rules, settings, levels);
+    const short = cost.findIndex((price, index) => price > capacity[index] && cursor.stocks[index].lessThan(new Fraction(price)));
+    if (short !== -1) reason = `Stockage insuffisant en ${resourceNames[short]} (${amount.format(capacity[short])} / ${amount.format(cost[short])}). Améliore le bastion correspondant d’abord.`;
   }
   return {level, cost, duration, reason};
 }

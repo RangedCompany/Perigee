@@ -23,14 +23,32 @@ export function constructionTime(rules: Registry, entry: Building, level: number
   return duration.divide(speed).ceil();
 }
 
+export function storageCapacity(rules: Registry, settings: Settings, levels: Record<string, number>) {
+  const capacity = rules.base_capacity.map(BigInt);
+  const minimum = [0n, 0n, 0n];
+  for (const entry of rules.buildings) {
+    const level = levels[entry.id] ?? 0;
+    const index = entry.storageResource;
+    if (index !== undefined) {
+      capacity[index] += BigInt(rules.base_capacity[index]) * (2n ** BigInt(level) - 1n);
+      minimum[index] = constructionCost(entry, Math.min(level + 1, rules.max_level), settings)[index];
+    } else {
+      entry.capacity.forEach((value, resource) => {capacity[resource] += BigInt(value) * BigInt(level);});
+    }
+  }
+  return capacity.map((value, index) => {
+    const scaled = F(value).multiply(exact(settings.storage)).floor();
+    return scaled < minimum[index] ? minimum[index] : scaled;
+  });
+}
+
 export function economy(rules: Registry, settings: Settings, colony: {position: number; temperature: number},
   levels: Record<string, number>, percentages: Record<string, number>, fuelAvailable = true) {
   let generated = F(rules.base_power);
   let fusionPower = F(0);
   let fuelDemand = F(0);
   let demand = F(0);
-  const capacity = [...rules.base_capacity];
-  const industry = capacity.map(() => F(0));
+  const industry = rules.base_capacity.map(() => F(0));
   const exposure = F(1).add(F(1, 5 * colony.position));
   const climate = F(1).add(F(Math.max(0, -colony.temperature), 200));
   for (const entry of rules.buildings) {
@@ -50,7 +68,6 @@ export function economy(rules: Registry, settings: Settings, colony: {position: 
     entry.output.forEach((base, index) => {
       const output = F(base).multiply(industryFactor);
       industry[index] = industry[index].add(index === 2 ? output.multiply(climate) : output);
-      capacity[index] += entry.capacity[index] * level;
     });
   }
   const powerFactor = exact(settings.power_output);
@@ -82,7 +99,7 @@ export function economy(rules: Registry, settings: Settings, colony: {position: 
   const hourly = rates.map(({base, output}) => base.add(output.multiply(efficiency)));
   hourly[2] = hourly[2].subtract(fuel);
   return {hourly, nominal: rates.map(({base, output}) => base.add(output)),
-    capacity: capacity.map(value => F(value).multiply(exact(settings.storage)).floor()),
+    capacity: storageCapacity(rules, settings, levels),
     generated, demand, efficiency, nominalFuel};
 }
 

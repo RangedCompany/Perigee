@@ -1,5 +1,10 @@
 # Historique
 
+## Fiches compactes et stockage
+
+- Miniatures de 58 × 34 pixels et file de dix chantiers sur deux rangées à 1280 × 720.
+- Capacité des bastions doublée à chaque niveau et messages ciblés quand un chantier dépasse le plafond.
+
 ## Illustrations et fusion
 
 - Sections Mines, Bastions et Énergie. File placée en bas des vues de développement.

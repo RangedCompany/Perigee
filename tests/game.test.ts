@@ -5,7 +5,7 @@ import { backup, DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { colonies, events, universes } from "../packages/database/schema.js";
-import { constructionCost, constructionTime, economy, HOUR } from "../packages/formulas/index.js";
+import { constructionCost, constructionTime, economy, HOUR, storageCapacity } from "../packages/formulas/index.js";
 import { currentRules, registry, settingsFor } from "../packages/game-data/index.js";
 import { Game } from "../packages/game-engine/index.js";
 
@@ -341,8 +341,32 @@ describe("simulation et SQLite", () => {
     expect(colony(world).resource_details[0].full_in_ms).toBe(0);
     build(world, "alloy_vault");
     game.state(world, "advance", {seconds: 58});
-    expect(colony(world).capacity).toEqual(["12500", "10000", "10000"]);
+    expect(colony(world).capacity).toEqual(["20000", "10000", "10000"]);
     expect(colony(world).buildings.find(item => item.id === "alloy_vault")?.cost).toEqual(["2000", "0", "0"]);
+  });
+
+  test("bastion finançable à tous les niveaux, même avec des coefficients personnalisés", () => {
+    const settings = settingsFor("custom", {building_cost: 1000, storage: "0.001"});
+    const vault = currentRules.buildings.find(building => building.id === "alloy_vault")!;
+    for (let level = 0; level < currentRules.max_level; level++) {
+      const capacity = storageCapacity(currentRules, settings, {alloy_vault: level})[0];
+      expect(capacity).toBeGreaterThanOrEqual(constructionCost(vault, level + 1, settings)[0]);
+    }
+    expect(storageCapacity(currentRules, settingsFor("standard", {}),
+      {alloy_vault: 5, silica_vault: 5, volatile_vault: 5})).toEqual([320000n, 320000n, 320000n]);
+  });
+
+  test("explication d’un plafond trop bas et prise en compte du bastion déjà planifié", () => {
+    const world = create();
+    const id = colony(world).id;
+    game.database.db.update(colonies).set({stocks: ["3000", "5000", "0"], levels: {array: 13}})
+      .where(eq(colonies.id, id)).run();
+    const offer = () => colony(world).buildings.find(item => item.id === "array")!;
+    expect(offer().reason).toMatch(/Stockage insuffisant en alliage/);
+    expect(() => game.state(world, "build", {colony: id, building: "array", level: 14})).toThrow("Stockage insuffisant");
+    build(world, "alloy_vault");
+    expect(offer().reason).toBeNull();
+    expect(game.state(world, "build", {colony: id, building: "array", level: 14}).colonies[0].queued).toHaveLength(1);
   });
 
   test("fusion nourrie, épuisement du stock et production intégrée par phase", () => {
@@ -388,7 +412,7 @@ describe("simulation et SQLite", () => {
     const db = game.database.db;
     db.update(colonies).set({stocks: ["12500", "500", "10"], levels: {alloy_vault: 1, vault: 1}})
       .where(eq(colonies.id, id)).run();
-    expect(colony(world).capacity).toEqual(["15000", "11800", "11200"]);
+    expect(colony(world).capacity).toEqual(["22500", "11800", "11200"]);
     expect(() => game.state(world, "build", {colony: id, building: "vault", level: 2})).toThrow("spécialisés");
     const input = {colony: id, building: "vault", level: 0};
     const demolition = game.state(world, "demolish", input).colonies[0];
