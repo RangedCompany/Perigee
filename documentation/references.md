@@ -1,5 +1,7 @@
 # Références OGame Hubble
 
+Le commit `430c635` de `origin/main` contient les captures mentionnées ici. Le répertoire `assets/` de Périgée accueille ses propres illustrations. L’application sert ses fichiers depuis le [manifeste](../ASSET_MANIFEST.json).
+
 Relevé de l’interface française, version 13.2.0-r3. Les noms ci-dessous permettent de retrouver les captures dans le dossier local `references/`. Les captures peuvent montrer l’état du compte. Les illustrations Gameforge sont conservées dans le dossier local `assets/gameforge/`.
 
 ## Écrans disponibles

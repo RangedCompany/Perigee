@@ -1,0 +1,18 @@
+# Tests
+
+Depuis la racine du monorepo avec Node.js 24 ou 26 LTS, après `npm ci`.
+
+```text
+npm run typecheck
+npm test
+npm run build
+npm run test:e2e
+```
+
+Vitest couvre le registre, les vecteurs de coûts jusqu’au niveau 100, l’énergie, les coefficients, les accélérations ×1, ×10, ×100 et ×1000, les fractions, l’horloge et la persistance SQLite. L’horloge injectable permet de vérifier les échéances sans attente réelle. Les tests de migration reconstruisent un schéma précédent à partir d’un jeu de données de référence.
+
+Playwright utilise Chrome installé sur le poste, avec `PERIGEE_BROWSER=msedge` disponible pour Edge. Il démarre Fastify sur 18765 avec une base isolée sous `.build/`. Le premier parcours crée la partie, annule un chantier, le relance, le termine et retrouve son journal après rechargement. Le second contrôle le profil personnalisé, l’absence de console, le refus par REST et la notification WebSocket lors de l’avancement. Le troisième vérifie qu’une paire d’ordres concurrents ne débite qu’un seul chantier.
+
+Les règles v1 disposent de leur propre jeu de tests. Les calculateurs externes consultés servent au relevé des capacités de comparaison. Leurs résultats ne constituent pas les valeurs attendues de Périgée.
+
+La validation initiale sous Windows a aussi vérifié l’ouverture depuis `START.bat`, la copie SQLite pendant une partie, l’arrêt, la restauration dans une base de test et la reprise d’un chantier avec ses coûts et réserves.

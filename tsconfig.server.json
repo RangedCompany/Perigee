@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": ".build",
+    "sourceMap": true
+  },
+  "include": [
+    "apps/server/**/*.ts",
+    "packages/**/*.ts",
+    "tools/**/*.ts"
+  ]
+}

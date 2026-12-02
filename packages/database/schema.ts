@@ -1,0 +1,42 @@
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { Job, Mode, Settings } from "../shared/index.js";
+
+export const universes = sqliteTable("universe", {
+  id: integer().primaryKey(),
+  name: text().notNull(),
+  seed: text().notNull(),
+  mode: text().$type<Mode>().notNull(),
+  rule_version: integer().notNull(),
+  settings: text({mode: "json"}).$type<Settings>().notNull(),
+  simulated_ms: integer().notNull().default(0),
+  wall_ms: integer().notNull(),
+  rate: integer().notNull().default(1),
+  paused: integer({mode: "boolean"}).notNull().default(false),
+});
+
+export const colonies = sqliteTable("colony", {
+  id: integer().primaryKey(),
+  universe_id: integer().notNull().references(() => universes.id),
+  name: text().notNull(),
+  galaxy: integer().notNull(),
+  system: integer().notNull(),
+  position: integer().notNull(),
+  temperature: integer().notNull(),
+  diameter: integer().notNull(),
+  fields: integer().notNull(),
+  last_ms: integer().notNull().default(0),
+  levels: text({mode: "json"}).$type<Record<string, number>>().notNull(),
+  stocks: text({mode: "json"}).$type<string[]>().notNull(),
+  percentages: text({mode: "json"}).$type<Record<string, number>>().notNull(),
+});
+
+export const events = sqliteTable("event", {
+  id: integer().primaryKey(),
+  universe_id: integer().notNull().references(() => universes.id),
+  colony_id: integer().notNull().references(() => colonies.id),
+  due_ms: integer().notNull(),
+  kind: text().notNull(),
+  payload: text({mode: "json"}).$type<Job["payload"]>().notNull(),
+  status: text().$type<Job["status"]>().notNull().default("pending"),
+  resolved_ms: integer(),
+});

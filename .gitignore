@@ -1,3 +1,13 @@
 # Les captures du compte et les images Gameforge restent sur le poste local.
 /references/
 /assets/gameforge/
+/data/
+/saves/*
+!/saves/.gitkeep
+/backups/
+/.runtime/
+/.build/
+/test-results/
+/playwright-report/
+node_modules/
+dist/

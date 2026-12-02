@@ -1,0 +1,9 @@
+{
+  "name": "@perigee/game-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "drizzle-orm": "1.0.0-rc.6"
+  }
+}

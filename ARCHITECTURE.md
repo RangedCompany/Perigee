@@ -1,0 +1,49 @@
+# Architecture
+
+Le monorepo npm de Périgée utilise **TypeScript**, **Node.js LTS**, **React/Vite**, **Fastify** et **SQLite/Drizzle**. Le serveur lit l’interface compilée depuis `apps/client/dist`. Il expose l’état par REST et signale les changements par WebSocket. La simulation et l’accès à SQLite s’exécutent dans un Worker Thread. Le navigateur assure l’affichage de l’horloge et envoie les intentions du joueur.
+
+```mermaid
+flowchart LR
+    Browser[Client React] -->|REST et WebSocket| Server[Fastify]
+    Server -->|Messages typés| Worker[Worker Thread]
+    Worker --> Engine[Moteur TypeScript]
+    Engine --> Data[Registre et formules]
+    Engine --> DB[(SQLite via Drizzle)]
+```
+
+| Espace de travail | Responsabilité |
+|---|---|
+| `apps/client` | Interface React, requêtes REST, notifications WebSocket, compteurs d’affichage |
+| `apps/server` | HTTP loopback, service statique, Worker Thread, commandes Windows |
+| `packages/game-engine` | Actions, horloge, progression, échéances et règlement transactionnel |
+| `packages/game-data` | Registres versionnés, paramètres et validation |
+| `packages/formulas` | Fonctions indépendantes pour les coûts, les durées, l’énergie et les stocks |
+| `packages/database` | Schémas Drizzle, migrations ordonnées, accès à SQLite natif |
+| `packages/shared` | Contrats transportés entre client, serveur et moteur |
+| `packages/combat-engine`, `packages/ai-engine` | Points d’extension réservés aux phases de combat et d’IA |
+
+Les montants entiers sont des `BigInt`. L’intégration économique utilise des fractions exactes à numérateur et dénominateur BigInt. Elle conserve les restes même après de nombreuses lectures. L’API transmet les grands montants en chaînes. Decimal.js sera utile si une règle future impose une précision décimale finie ou des opérations non rationnelles.
+
+## Simulation
+
+- L’horloge monotone du processus avance à partir d’une ancre murale. Après redémarrage, la dernière date enregistrée permet le rattrapage.
+- Au démarrage, le Worker traite les échéances déjà dues. Un seul réveil est programmé à partir de la prochaine échéance de la base pour les univers en cours. Les événements sont résolus dans l’ordre `(due_ms, id)` dans leur univers.
+- Chaque colonie a un curseur de production. Une résolution en arrière-plan charge les colonies concernées, règle leur économie par segments jusqu’à l’échéance, puis conserve l’état. Le snapshot REST rattrape le stock des colonies qu’il affiche.
+- L’horloge, les stocks, les niveaux et les événements sont modifiés dans la même transaction. Une annulation exige l’identifiant du chantier actif. Une construction exige le niveau proposé à la lecture.
+- La pause, le coefficient temporaire et les paramètres permanents ont des effets distincts. Le serveur continue à ordonnancer les échéances même sans navigateur. Après fermeture, la politique hors ligne de chaque univers contrôle le délai admissible.
+- La réponse de snapshot couvre actuellement toutes les colonies de l’univers. Pour une galaxie peuplée, les vues devront charger la colonie active et paginer les autres. Des Workers de calcul dédiés pourront traiter les combats et décisions coûteuses. Le Worker de simulation restera propriétaire des écritures.
+
+## Contrats locaux
+
+| Méthode et route | Effet |
+|---|---|
+| `GET /api/universes` | Liste des parties sauvegardées. |
+| `POST /api/universes` | Création d’une partie et de sa colonie initiale depuis une graine. |
+| `GET /api/universes/{id}` | État, stocks et offres de construction calculés côté serveur. |
+| `POST /api/universes/{id}/build`, `/cancel`, `/production` | Démarrage, annulation et modulation du rendement. |
+| `POST /api/universes/{id}/clock`, `/advance` | Pause, reprise, accélération temporaire et avance simulée. |
+| `WS /api/events` | Émet `universe.changed` avec l’identifiant de la partie. Le client relit l’état par REST. |
+
+Fastify écoute sur `127.0.0.1` et vérifie l’hôte et l’origine. La fermeture contrôlée attend la fin des écritures et sauvegarde les ancres temporelles. Un verrou fichier empêche deux processus de simulation ou une restauration simultanée sur la même base. Les sauvegardes utilisent l’API native de copie SQLite.
+
+La stratégie de packaging Electron est consignée dans [docs/packaging.md](docs/packaging.md).

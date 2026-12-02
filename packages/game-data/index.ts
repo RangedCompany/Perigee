@@ -1,0 +1,73 @@
+import { GameError, factorKeys, integer, record, type Building, type Settings } from "../shared/index.js";
+import { Fraction } from "../formulas/fraction.js";
+import v1 from "./v1.js";
+
+export interface Registry {
+  version: number; resources: ["alloy", "silica", "volatiles"];
+  starting_stock: [number, number, number]; base_hourly: [number, number, number];
+  base_capacity: [number, number, number]; base_power: number; max_level: number; base_fields: number;
+  settings: Settings; buildings: Building[];
+}
+
+export const currentRules: Registry = v1;
+const registries = new Map<number, Registry>([[v1.version, v1]]);
+export function registry(version: number) {
+  const rules = registries.get(version);
+  if (!rules) throw new GameError(`Version de règles inconnue ${version}.`);
+  return rules;
+}
+
+const factorPattern = /^[0-9]{1,6}(?:\.[0-9]{1,6})?$/;
+function factor(value: unknown, label: string) {
+  if (!["number", "string"].includes(typeof value) || (typeof value === "number" && !Number.isInteger(value))
+      || !factorPattern.test(String(value))) {
+    throw new GameError(`${label} doit être un nombre positif avec six décimales au plus.`);
+  }
+  const exact = Fraction.parse(String(value));
+  if (exact.lessThan(new Fraction(1, 1000)) || new Fraction(1000).lessThan(exact)) {
+    throw new GameError(`${label} doit être compris entre 0,001 et 1000.`);
+  }
+  return String(value);
+}
+
+export function settingsFor(mode: string, value: unknown): Settings {
+  const input = record(value);
+  const settings = structuredClone(currentRules.settings);
+  if (mode === "standard" && Object.keys(input).some(key => key !== "admin")) {
+    throw new GameError("Le profil standard fixe les coefficients de simulation.");
+  }
+  for (const key of Object.keys(input)) {
+    if (!Object.hasOwn(settings, key)) throw new GameError(`Paramètre inconnu ${key}.`);
+  }
+  for (const key of factorKeys) {
+    if (Object.hasOwn(input, key)) settings[key] = factor(input[key], key);
+  }
+  const ranges = {galaxies: [1, 99], systems: [1, 9999], positions: [1, 99], extra_fields: [0, 500]} as const;
+  for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) {
+    const [min, max] = ranges[key];
+    if (Object.hasOwn(input, key)) settings[key] = integer(input[key], min, max, key);
+  }
+  if (input.offline_limit_hours !== null && Object.hasOwn(input, "offline_limit_hours")) {
+    settings.offline_limit_hours = integer(input.offline_limit_hours, 1, 8760, "Plafond hors ligne");
+  }
+  for (const key of ["offline", "admin"] as const) {
+    if (Object.hasOwn(input, key)) {
+      if (typeof input[key] !== "boolean") throw new GameError(`${key} doit être un booléen.`);
+      settings[key] = input[key];
+    }
+  }
+  if (Object.hasOwn(input, "overrides")) {
+    for (const [id, channels] of Object.entries(record(input.overrides))) {
+      if (!currentRules.buildings.some(entry => entry.id === id)) throw new GameError(`Bâtiment inconnu ${id}.`);
+      const override: Settings["overrides"][string] = {};
+      for (const [channel, amount] of Object.entries(record(channels))) {
+        if (channel !== "cost" && channel !== "speed" && channel !== "output") {
+          throw new GameError(`Surcharge inconnue ${channel}.`);
+        }
+        override[channel] = factor(amount, channel);
+      }
+      settings.overrides[id] = override;
+    }
+  }
+  return settings;
+}

@@ -1,0 +1,44 @@
+# Matrice des fonctionnalités
+
+État de Périgée au 2 décembre 2026. **Testée** indique une vérification automatisée. **Vérifiée** indique un parcours réel dans le navigateur ou via le script Windows concerné. **Documentée** désigne un sujet relevé ou conçu. **À implémenter**, **À documenter**, **En développement**, **Implémentée**, **Approximation** et **Bloquée** s’ajoutent selon l’avancement. Les règles originales exécutées ne constituent pas des approximations des valeurs officielles.
+
+| Domaine | Fonctionnalités | Statut |
+|---|---|---|
+| Runtime | Windows, Node LTS, Fastify local, client compilé, npm workspaces | Vérifiée |
+| Transport | REST, WebSocket de changements, accès loopback, synchronisation navigateur | Vérifiée |
+| Persistance | Drizzle/SQLite, versions de règles, migrations, instantanés et restauration | Testée |
+| Horloge | Pause, reprise, avance, accélération ×1000, rattrapage hors ligne, événements simultanés, rollback, résolution unique | Testée |
+| Parties | Création standard ou personnalisée, graines, coordonnées, tailles, climat, parcelles, sélection et sauvegarde des réglages | Vérifiée |
+| Multiplicateurs | Général, économie, construction, énergie, coûts, capacité, ressources et surcharges | Testée |
+| Paramètres futurs | Vitesse de recherche, formes de vie, production de nourriture, population, ateliers, flottes et catégories, fret, carburant, expéditions, événements, bots, bonus spéciaux | À implémenter |
+| Paramètres futurs | Ressources et technologies initiales, circularité, protections, pillage, débris, réparation, lunes, colonisation, activation des systèmes | À implémenter |
+| Vue de commandement | Ressources, rendement énergétique, planète, coordonnées et télémétrie, file de chantier, historique et comptes à rebours | Vérifiée |
+| Vue de commandement | Sélection multi-planètes et lunes, mouvements et alertes de flotte, files de recherches et d’unités | À implémenter |
+| Économie | Production de base, industrie, rendement, position, température, modulation et plafonds de stockage | Testée |
+| Économie avancée | Génération orbitale, fusion et consommation de combustible, extraction auxiliaire, commerce, bonus d’empire | À implémenter |
+| Bâtiments | Six installations originales, prérequis, occupations, coûts par ressource, temps, file, annulation et remboursement | Vérifiée |
+| Bâtiments | Démolition, files multiples, installations scientifiques et militaires, extension de surface, structures lunaires | À implémenter |
+| Recherche | Dépendances et effets scientifiques, industriels, de navigation, de détection et militaires | À implémenter |
+| Vaisseaux | Registre de vaisseaux, production, structure, bouclier, armement, capacités, propulsion, consommation, rôles | À implémenter |
+| Défenses | Batteries, boucliers, interception, construction, plafonds, réparation et débris | À implémenter |
+| Univers | Galaxie navigable, systèmes, positions libres, corps, joueurs actifs/inactifs, alliances, activités, protection, débris | À implémenter |
+| Lunes | Formation, diamètre, parcelles, construction, détection, porte et destruction | À implémenter |
+| Flottes | Transport, stationnement, attaque, opérations collectives, espionnage, colonisation, récupération, expédition, missions lunaires, rappel et retour | À implémenter |
+| Flottes | Distance, vitesse du groupe, propulsions, carburant, fret, emplacements, retour, événements intermédiaires | À implémenter |
+| Combat | Tours, ciblage, armure, boucliers, attaques successives, explosions, tirs croisés, combat groupé, pertes, pillage, réparation, lune et journal | À implémenter |
+| Expéditions | Réserves, vaisseaux, récompenses virtuelles, contacts hostiles, retards, accélérations et pertes | À implémenter |
+| Écosystèmes | Espèces originales, bâtiments, technologies, nourriture, démographie, expérience, découverte, paliers, choix et bonus | À implémenter |
+| Classes et commerce | Spécialisations et alliances, officiers, objets, accélérations, marchand et monnaie de campagne | À implémenter |
+| Adversaires | Économie, recherches, fortification, navigation, raids, réponses, colonies, expéditions, coopération et adaptation | Documentée |
+| Progression et social | Alliances, messages, rapports, classements spécialisés, directives, missions, récompenses, tutoriel, événements et succès | À implémenter |
+| Anomalies | Détection, missions par vagues, collaboration, risque, conversion et livraison de récompenses | Documentée |
+| Administration | Réglage de l’horloge, visibilité et vérification serveur de la console, instantanés par scripts | Vérifiée |
+| Administration | Édition de ressources, installations, technologies, quêtes, vaisseaux, défenses, colonies, lunes et bots | À implémenter |
+| Administration | Édition des paramètres, déclenchements, simulateur, inspection de décisions, file, erreurs, import/export et réinitialisation en interface | À implémenter |
+| Art | Manifeste, placeholders, destinations, prompts et préparation WebP | Testée |
+| Art | Illustrations finales originales et revue de cohérence | À implémenter |
+| Performance | Worker SQLite et rattrapage, un réveil partagé, curseur de production par colonie | Testée |
+| Performance | Galaxie multi-milliers de joueurs, combats et IA dans des Workers de calcul, pagination des vues | À implémenter |
+| Packaging | Lancement Windows et préparation Electron | Documentée |
+
+Voir le contexte externe dans [SOURCES.md](SOURCES.md) et le détail des captures dans [documentation/references.md](documentation/references.md).

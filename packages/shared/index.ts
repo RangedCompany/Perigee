@@ -1,0 +1,70 @@
+export const MAX_MS = Number.MAX_SAFE_INTEGER;
+export const ACTIONS = ["build", "cancel", "production", "clock", "advance"] as const;
+export type Action = typeof ACTIONS[number];
+export type Mode = "standard" | "custom";
+export type Triple<T> = [T, T, T];
+export type Overrides = Record<string, Partial<Record<"cost" | "speed" | "output", string>>>;
+export const factorKeys = [
+  "global_speed", "economy_speed", "construction_speed", "production_alloy",
+  "production_silica", "production_volatiles", "power_output", "power_demand",
+  "building_cost", "storage",
+] as const;
+export type FactorKey = typeof factorKeys[number];
+export type Settings = Record<FactorKey, string> & {
+  galaxies: number; systems: number; positions: number; extra_fields: number;
+  offline: boolean; offline_limit_hours: number | null; admin: boolean; overrides: Overrides;
+};
+export interface Building {
+  id: string;
+  name: string;
+  english_name: string;
+  description: string;
+  kind: "production" | "energy" | "storage" | "facility";
+  cost: Triple<number>;
+  growth: Triple<[number, number]>;
+  seconds: number;
+  output: Triple<number>;
+  demand: number;
+  power: number;
+  capacity: Triple<number>;
+  requires: Record<string, number>;
+}
+export type Offer = Pick<Building, "id" | "name" | "description" | "kind" | "requires"> & {
+  next_level: number; cost: string[]; duration_ms: number | null;
+  reason: string | null; hourly_after: string[]; can_set_output: boolean;
+};
+export interface WorldSummary { id: number; name: string; seed: string; mode: Mode }
+export interface World extends WorldSummary {
+  rule_version: number; settings: Settings; simulated_ms: number; paused: boolean; rate: number;
+}
+export interface Job {
+  id: number; due_ms: number; payload: {building: string; level: number; cost: string[]};
+  status: "pending" | "completed" | "cancelled"; resolved_ms: number | null;
+}
+export interface Colony {
+  id: number; name: string; galaxy: number; system: number; position: number; temperature: number;
+  diameter: number; fields: number; levels: Record<string, number>; percentages: Record<string, number>;
+  stocks: string[]; hourly: string[]; capacity: string[];
+  power: {generated: string; demand: string; efficiency: number};
+  buildings: Offer[]; construction: Job | null; history: Job[];
+}
+export interface Snapshot { universe: World; colonies: Colony[] }
+export interface Asset {
+  id: string; name: string; file: string; optimized: string; thumbnail: string;
+  width: number; height: number; transparent: boolean;
+  status: "Missing" | "Placeholder" | "Requested" | "Generated" | "Integrated" | "Validated";
+}
+
+export class GameError extends Error {}
+
+export function integer(value: unknown, min: number, max: number, label: string) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min || value > max) {
+    throw new GameError(`${label} doit être compris entre ${min} et ${max}.`);
+  }
+  return value;
+}
+
+export function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new GameError("Un objet JSON est attendu.");
+  return value as Record<string, unknown>;
+}
