@@ -1,5 +1,11 @@
 # Historique
 
+## Illustrations et fusion
+
+- Sections Mines, Bastions et Énergie. File placée en bas des vues de développement.
+- Neuf illustrations originales et miniatures WebP.
+- Réacteur de fusion alimenté en volatils, consommation nette visible et intégrée aux prévisions de la file.
+
 ## Réserves et démolition
 
 - Détail des réserves au survol ou au clavier, avec débit par heure et minute, capacité et délai de remplissage.

@@ -17,7 +17,8 @@
 | Vue de commandement | Sélection multi-planètes et lunes, mouvements et alertes de flotte, files de recherches et d’unités | À implémenter |
 | Économie | Production de base, industrie, rendement par bâtiment, position, température, modulation et plafonds de stockage | Testée |
 | Interface de développement | Vues Ressources, Installations et Rendements, chantier commun, icônes de ressources, gains utiles, avertissement énergétique | Vérifiée |
-| Économie avancée | Génération orbitale, fusion et consommation de combustible, extraction auxiliaire, commerce, bonus d’empire | À implémenter |
+| Économie avancée | Réacteur de fusion et consommation de volatils, y compris à l’épuisement du stock | Testée |
+| Économie avancée | Génération orbitale, extraction auxiliaire, commerce et bonus d’empire | À implémenter |
 | Bâtiments | Prérequis, parcelles, file de dix, coût total, prévision des réserves et remboursement | Vérifiée |
 | Bâtiments | Trois bastions spécialisés, démolition par niveau dans la file et libération de parcelle | Vérifiée |
 | Bâtiments | Files multiples, installations scientifiques et militaires, extension de surface, structures lunaires | À implémenter |
@@ -40,7 +41,8 @@
 | Administration | Édition de ressources, installations, technologies, quêtes, vaisseaux, défenses, colonies, lunes et bots | À implémenter |
 | Administration | Édition des paramètres, déclenchements, simulateur, inspection de décisions, file, erreurs, import/export et réinitialisation en interface | À implémenter |
 | Art | Manifeste, placeholders, destinations, prompts et préparation WebP | Testée |
-| Art | Illustrations finales originales et revue de cohérence | À implémenter |
+| Art | Neuf illustrations originales de bâtiments générées et intégrées | Vérifiée |
+| Art | Illustration finale d’Aster et lots des futurs systèmes | À implémenter |
 | Performance | Worker SQLite et rattrapage, un réveil partagé, curseur de production par colonie | Testée |
 | Performance | Galaxie multi-milliers de joueurs, combats et IA dans des Workers de calcul, pagination des vues | À implémenter |
 | Packaging | Lancement Windows et préparation Electron | Documentée |

@@ -345,6 +345,43 @@ describe("simulation et SQLite", () => {
     expect(colony(world).buildings.find(item => item.id === "alloy_vault")?.cost).toEqual(["2000", "0", "0"]);
   });
 
+  test("fusion nourrie, épuisement du stock et production intégrée par phase", () => {
+    const world = create();
+    const id = colony(world).id;
+    expect(() => build(world, "fusion")).toThrow("Prérequis");
+    const db = game.database.db;
+    db.update(colonies).set({stocks: ["500", "500", "1"], levels: {fusion: 1, foundry: 1}})
+      .where(eq(colonies.id, id)).run();
+    const running = colony(world);
+    expect(running.power.generated).toBe("63/2");
+    expect(running.resource_details[2].per_hour).toBe("-11");
+    expect(running.resource_details[2].full_in_ms).toBeNull();
+    game.state(world, "advance", {seconds: 3600});
+    const exhausted = colony(world);
+    expect(exhausted.stocks).toEqual(["534", "515", "0"]);
+    expect(exhausted.hourly).toEqual(["30", "15", "0"]);
+    expect(exhausted.power.generated).toBe("0");
+    expect(db.select().from(colonies).get()?.stocks[0]).toBe("5878/11");
+  });
+
+  test("fusion à vide alimentée par une mine active et pénurie prévue pour la file", () => {
+    const world = create();
+    const site = colony(world);
+    const steady = economy(currentRules, settingsFor("standard", {}), {position: 1, temperature: 30},
+      {fusion: 1, cryopump: 1}, {cryopump: 25}, false);
+    expect(steady.generated.toString()).toBe("63/4");
+    expect(steady.hourly[2].toString()).toBe("0");
+    game.database.db.update(colonies).set({stocks: ["499", "500", "100"], levels: {fusion: 1}})
+      .where(eq(colonies.id, site.id)).run();
+    const scheduled = game.state(world, "demolish", {colony: site.id, building: "fusion", level: 0}).colonies[0];
+    expect(scheduled.construction).toBeNull();
+    expect(scheduled.queued[0].start_ms).toBeNull();
+    const adjusted = game.state(world, "production", {colony: site.id, building: "fusion", percent: 0}).colonies[0];
+    expect(adjusted.queued[0].start_ms).toBe(120_000);
+    game.state(world, "advance", {seconds: 120});
+    expect(colony(world).construction?.payload.operation).toBe("demolish");
+  });
+
   test("démolition dans la file, remboursement et conservation d’un stock au-delà du nouveau plafond", () => {
     const world = create();
     const id = colony(world).id;

@@ -10,7 +10,6 @@ const qty = (value: string | bigint) => number.format(BigInt(value));
 const coords = (colony: Colony) => `${colony.galaxy} : ${colony.system} : ${colony.position}`;
 const resources = ["alloy", "silica", "volatiles"] as const;
 const resourceNames = {alloy: "Alliage", silica: "Silice", volatiles: "Volatils", energy: "Énergie"};
-const groups = {production: "Extraction", energy: "Énergie", storage: "Logistique", facility: "Installations"};
 const modifiers = {
   global_speed: "Vitesse générale", construction_speed: "Coefficient de construction",
   production_alloy: "Production d’alliage", production_silica: "Production de silice",
@@ -40,11 +39,14 @@ function rationalFloor(value: string) {
 
 function readableRate(value: string) {
   const [numerator, denominator = 1n] = value.split("/").map(BigInt);
-  const scaled = numerator * 1000n / denominator;
-  if (scaled === 0n && numerator > 0n) return "< 0,001";
+  const negative = numerator < 0n;
+  const scaled = (negative ? -numerator : numerator) * 1000n / denominator;
+  if (scaled === 0n && numerator !== 0n) return negative ? "−< 0,001" : "< 0,001";
   const decimals = String(scaled % 1000n).padStart(3, "0").replace(/0+$/, "");
-  return `${qty(scaled / 1000n)}${decimals ? `,${decimals}` : ""}`;
+  return `${negative ? "−" : ""}${qty(scaled / 1000n)}${decimals ? `,${decimals}` : ""}`;
 }
+
+const signedRate = (rate: string) => `${rate.startsWith("-") ? "" : "+"}${qty(rate)}`;
 
 function energyShortfall(value: string) {
   const [numerator, denominator = 1n] = value.split("/").map(BigInt);
@@ -98,13 +100,14 @@ function Resources({colony}: {colony?: Colony}) {
         return <div className="reserve reserve-details" key={resource} tabIndex={0} aria-describedby={tooltip}>
           <ResourceIcon resource={resource} />
           <div><small>{resourceNames[resource]}</small><strong>{qty(colony.stocks[index])}</strong></div>
-          {colony.hourly[index] !== "0" && <span className="income">+{qty(colony.hourly[index])}/h</span>}
+          {colony.hourly[index] !== "0" && <span className="income">{signedRate(colony.hourly[index])}/h</span>}
           <div className="reserve-tooltip" role="tooltip" id={tooltip}>
             <dl><div><dt>Production / h</dt><dd>{readableRate(detail.per_hour)}</dd></div>
               <div><dt>Production / min</dt><dd>{readableRate(detail.per_minute)}</dd></div>
               <div><dt>Capacité maximale</dt><dd>{qty(colony.capacity[index])}</dd></div>
               <div><dt>Plein dans</dt><dd>{fill === 0 ? "Plein" : fill === null
-                ? (detail.per_hour === "0" ? "Production nulle" : "Indéterminé") : fillDelay(fill)}</dd></div>
+                ? (detail.per_hour.startsWith("-") ? "Réserve en baisse" : detail.per_hour === "0" ? "Production nulle" : "Indéterminé")
+                : fillDelay(fill)}</dd></div>
             </dl><small>Au rythme actuel · temps simulé</small>
           </div>
         </div>;
@@ -171,19 +174,19 @@ function Overview({snapshot, colony, art, sampled, send}: {
         <dl className="telemetry"><div><dt>Température</dt><dd>{colony.temperature} °C</dd></div>
           <div><dt>Diamètre</dt><dd>{number.format(colony.diameter)} km</dd></div>
           <div><dt>Parcelles</dt><dd>{fields} / {colony.fields}</dd></div></dl></div></section>
-    <Queue world={snapshot.universe} colony={colony} sampled={sampled} send={send} showResourceLink />
     <section className="panel"><h2>Production et stockage</h2>
       <table><thead><tr><th>Ressource</th><th>Réserve</th><th>Capacité</th><th>Production / h</th></tr></thead>
         <tbody>{resources.map((resource, index) => <tr key={resource}><th scope="row">
           <span className="resource-label"><ResourceIcon resource={resource} />{resourceNames[resource]}</span>
         </th>
           <td>{qty(colony.stocks[index])}</td><td>{qty(colony.capacity[index])}</td>
-          <td>+{qty(colony.hourly[index])}</td></tr>)}</tbody></table></section>
+          <td>{signedRate(colony.hourly[index])}</td></tr>)}</tbody></table></section>
     <section className="panel inset"><h2>Multiplicateurs d’univers</h2>
       <Multipliers values={snapshot.universe.settings} />
       {snapshot.universe.rule_version === 1 && <p className="detail">Règles v1 · l’économie accélère uniquement la production.</p>}
       <p className="detail">Les coefficients de recherche, de flotte et de carburant sont enregistrés pour les systèmes à venir.</p>
     </section>
+    <Queue world={snapshot.universe} colony={colony} sampled={sampled} send={send} showResourceLink />
   </>;
 }
 
@@ -206,18 +209,21 @@ function BuildingCard({colony, building, art, send}: {colony: Colony; building: 
   const actionLabel = colony.construction || colony.queued.length || building.funding_warning
     ? "Ajouter à la file" : "Construire";
   return <article className={`card ${building.kind}`}>
-    <div className="card-art" aria-hidden="true"><Picture art={art} id={building.id} /><span>{groups[building.kind]}</span></div>
+    <div className="card-art" aria-hidden="true"><Picture art={art} id={building.id} /></div>
     <div className="card-body"><div className="card-title"><h2>{building.name}</h2><span>Niv. {level}</span></div>
       <p>{building.description}</p>
       <Cost values={building.cost} label="Coût de construction" />
       <p className="detail">{duration(building.duration_ms)} · Niveau {building.next_level}</p>
       {Object.keys(building.requires).length > 0 && <p className="detail">Requiert {Object.entries(building.requires)
         .map(([id, minimum]) => `${colony.buildings.find(item => item.id === id)?.name} niv. ${minimum}`).join(", ")}</p>}
-      {building.effects.length > 0 && <ul className="gains" aria-label="Gains au prochain niveau">
+      {building.effects.length > 0 && <ul className="gains" aria-label={building.effects.some(effect => effect.kind === "consumption")
+        ? "Effets au prochain niveau" : "Gains au prochain niveau"}>
         {building.effects.map(({resource, amount, kind}) => {
-          const label = `${resourceNames[resource]}${kind === "storage" ? " · stockage" : ""}`;
-          return <li key={`${kind}-${resource}`} title={label}><ResourceIcon resource={resource} />
-            <span className="sr-only">{label} </span><strong>+{qty(amount)}</strong>{kind === "production" && <small>/h</small>}</li>;
+          const label = `${resourceNames[resource]}${kind === "storage" ? " · stockage" : kind === "consumption" ? " · consommation" : ""}`;
+          return <li className={kind === "consumption" ? "fuel-cost" : undefined} key={`${kind}-${resource}`} title={label}>
+            <ResourceIcon resource={resource} /><span className="sr-only">{label} </span>
+            <strong>{kind === "consumption" ? "−" : "+"}{qty(amount)}</strong>
+            {(kind === "production" || kind === "consumption") && <small>/h</small>}</li>;
         })}
       </ul>}
       {building.energy_deficit && <p className="power-hint">
@@ -252,10 +258,15 @@ function ConstructionView({world, colony, art, sampled, send, facilities}: {
   const visible = colony.buildings.filter(building => (building.kind === "facility") === facilities
     && (!building.legacy || colony.levels[building.id] || colony.construction?.payload.building === building.id
       || colony.queued.some(job => job.building === building.id)));
+  const cards = (kind: Offer["kind"]) => <div className="building-grid">{visible.filter(building => building.kind === kind)
+    .map(building => <BuildingCard key={`${colony.id}/${building.id}`} colony={colony} building={building} art={art} send={send} />)}</div>;
   return <><h1>{facilities ? "Installations" : "Ressources"}</h1>
+    {facilities ? cards("facility") : <>
+      <section className="building-section" aria-labelledby="mine-section"><h2 id="mine-section">Mines</h2>{cards("production")}</section>
+      <section className="building-section" aria-labelledby="storage-section"><h2 id="storage-section">Bastions</h2>{cards("storage")}</section>
+      <section className="building-section" aria-labelledby="energy-section"><h2 id="energy-section">Énergie</h2>{cards("energy")}</section>
+    </>}
     <Queue world={world} colony={colony} sampled={sampled} send={send} />
-    <div className="building-grid">{visible.map(building => <BuildingCard
-      key={`${colony.id}/${building.id}`} colony={colony} building={building} art={art} send={send} />)}</div>
   </>;
 }
 

@@ -16,4 +16,8 @@ La démolition retire un niveau à l’achèvement et libère une parcelle. La f
 
 Chaque nouveau bastion augmente la capacité d’une seule ressource. Les bastions polyvalents déjà construits et les ordres déjà planifiés sont conservés. Une fois retirés, seuls les trois bastions spécialisés peuvent être reconstruits.
 
+Dans **Ressources**, les bastions se trouvent sous les mines. L’énergie a sa propre section. La file s’affiche en bas de Ressources, d’Installations et de la Vue orbitale.
+
+Le **Réacteur de fusion** exige la station cryogénique de niveau 5. Au niveau 1 et à plein régime, il produit 31,5 unités d’énergie et consomme 11 volatils par heure à ×1. Le réglage **Rendements** agit sur les deux valeurs. À stock nul, la production de volatils disponible détermine la puissance que le réacteur peut maintenir.
+
 La console optionnelle commande l’horloge. Les profils standard et personnalisé sont propres à Périgée. Le choix du profil et de la console est sauvegardé par partie.

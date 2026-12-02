@@ -1,4 +1,4 @@
-import { accrue, constructionCost, constructionTime, economy, HOUR } from "../formulas/index.js";
+import { accrue, constructionCost, constructionTime, HOUR, produceStocks, productionTimeline } from "../formulas/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import type { Registry } from "../game-data/index.js";
 import { MAX_MS, type Building, type ConstructionOperation, type Settings } from "../shared/index.js";
@@ -29,16 +29,27 @@ export function quote(rules: Registry, settings: Settings, site: Site, cursor: C
 }
 
 export function funding(rules: Registry, settings: Settings, site: Site, cursor: Cursor, cost: bigint[]) {
-  const {hourly, capacity} = economy(rules, settings, site, cursor.levels, site.percentages);
-  let wait = 0n;
-  for (const [index, amount] of cost.entries()) {
-    const needed = new Fraction(amount).subtract(cursor.stocks[index]);
-    if (needed.numerator <= 0n) continue;
-    if (capacity[index] < amount || hourly[index].numerator <= 0n) return {wait: null, hourly, capacity};
-    const ms = needed.multiply(new Fraction(HOUR)).divide(hourly[index]).ceil();
-    if (ms > wait) wait = ms;
+  for (const phase of productionTimeline(rules, settings, site, cursor.levels, site.percentages, cursor.stocks)) {
+    let earliest = phase.start;
+    let possible = true;
+    for (const [index, amount] of cost.entries()) {
+      const needed = new Fraction(amount).subtract(phase.stocks[index]);
+      if (needed.numerator <= 0n) continue;
+      if (phase.capacity[index] < amount || phase.hourly[index].numerator <= 0n) {
+        possible = false;
+        break;
+      }
+      const time = phase.start.add(needed.multiply(new Fraction(HOUR)).divide(phase.hourly[index]));
+      if (earliest.lessThan(time)) earliest = time;
+    }
+    if (!possible) continue;
+    const wait = earliest.ceil();
+    const candidate = new Fraction(wait);
+    if (phase.stop?.lessThan(candidate)) continue;
+    const available = accrue(phase.stocks, phase.hourly, phase.capacity, candidate.subtract(phase.start));
+    if (available.every((stock, index) => !stock.lessThan(new Fraction(cost[index])))) return wait;
   }
-  return {wait, hourly, capacity};
+  return null;
 }
 
 export function projectJob(rules: Registry, settings: Settings, site: Site, cursor: Cursor, building: Building,
@@ -50,16 +61,16 @@ export function projectJob(rules: Registry, settings: Settings, site: Site, curs
   let warning = reason;
   if (!reason && cursor.time === null) warning = "En attente d’un chantier précédent.";
   if (!reason && cursor.time !== null) {
-    const {wait, hourly, capacity} = funding(rules, settings, site, cursor, cost);
+    const wait = funding(rules, settings, site, cursor, cost);
     if (wait === null || BigInt(cursor.time) + wait + duration > BigInt(MAX_MS)) {
       warning = "Réserves insuffisantes à l’heure prévue. Démarrage indéterminé.";
     } else {
       start = cursor.time + Number(wait);
       due = start + Number(duration);
       if (wait > 0n) warning = "Réserves insuffisantes à l’heure prévue. Démarrage retardé.";
-      const duringWait = accrue(cursor.stocks, hourly, capacity, Number(wait));
+      const duringWait = produceStocks(rules, settings, site, cursor.levels, site.percentages, cursor.stocks, Number(wait));
       const paid = duringWait.map((stock, index) => stock.subtract(new Fraction(cost[index])));
-      cursor.stocks = accrue(paid, hourly, capacity, Number(duration));
+      cursor.stocks = produceStocks(rules, settings, site, cursor.levels, site.percentages, paid, Number(duration));
     }
   }
   cursor.time = due;

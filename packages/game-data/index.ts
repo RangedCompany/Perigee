@@ -1,6 +1,7 @@
 import { GameError, factorKeys, integer, record, type Building, type Settings } from "../shared/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import { withSeparateStorage } from "./storage.js";
+import { fusion } from "./fusion.js";
 import { universePresets, type PresetId } from "./universe-presets.js";
 import v1 from "./v1.js";
 
@@ -23,11 +24,11 @@ export const currentRules: Registry = {
   base_power: 0,
   base_fields: 163,
   settings: {...v1.settings, galaxies: 9, systems: 499, positions: 15},
-  buildings: withSeparateStorage(v1.buildings.map(entry => entry.id === "cryopump"
-    ? {...entry, cost: [110, 55, 0], requires: {}} : entry)),
+  buildings: [...withSeparateStorage(v1.buildings.map(entry => entry.id === "cryopump"
+    ? {...entry, cost: [110, 55, 0], requires: {}} : entry)), fusion],
 };
 const registries = new Map<number, Registry>([
-  [v1.version, {...v1, buildings: withSeparateStorage(v1.buildings)}],
+  [v1.version, {...v1, buildings: [...withSeparateStorage(v1.buildings), fusion]}],
   [currentRules.version, currentRules],
 ]);
 export function registry(version: number) {

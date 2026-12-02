@@ -29,12 +29,13 @@ export interface Building {
   output: Triple<number>;
   demand: number;
   power: number;
+  volatileFuel?: boolean;
   capacity: Triple<number>;
   requires: Record<string, number>;
   legacy?: boolean;
 }
 export interface BuildingEffect {
-  kind: "production" | "storage" | "power";
+  kind: "production" | "storage" | "power" | "consumption";
   resource: "alloy" | "silica" | "volatiles" | "energy";
   amount: string;
 }

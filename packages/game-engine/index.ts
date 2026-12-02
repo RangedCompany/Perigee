@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { openDatabase } from "../database/index.js";
 import { colonies, constructionQueue, events, universes } from "../database/schema.js";
-import { accrue, economy, HOUR } from "../formulas/index.js";
+import { economy, HOUR, produceStocks } from "../formulas/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import { currentRules, registry, settingsFor, type Registry } from "../game-data/index.js";
 import { CONSTRUCTION_LIMIT, GameError, integer, MAX_MS, record, type Action, type BuildingEffect, type Colony, type Offer,
@@ -173,8 +173,7 @@ export class Game {
     function produce(until: number) {
       const elapsed = until - colony.last_ms;
       if (elapsed <= 0) return;
-      const {hourly, capacity} = economy(rules, world.settings, colony, colony.levels, colony.percentages);
-      colony.stocks = accrue(colony.stocks, hourly, capacity, elapsed);
+      colony.stocks = produceStocks(rules, world.settings, colony, colony.levels, colony.percentages, colony.stocks, elapsed);
       colony.last_ms = until;
     }
     let active = this.pending(colony.id);
@@ -196,7 +195,7 @@ export class Game {
       const cursor = {time: colony.last_ms, levels: colony.levels, stocks: colony.stocks};
       const {cost, level, duration, reason} = quote(rules, world.settings, colony, cursor, building, head.operation);
       if (reason) break;
-      const {wait} = funding(rules, world.settings, colony, cursor, cost);
+      const wait = funding(rules, world.settings, colony, cursor, cost);
       if (wait === null || BigInt(colony.last_ms) + wait + duration > BigInt(MAX_MS)) break;
       const start = colony.last_ms + Number(wait);
       if (start > target) {
@@ -229,8 +228,8 @@ export class Game {
   private plan(world: World, colony: ColonyRow, rules: Registry, active?: EventRow) {
     const cursor: Cursor = {time: world.simulated_ms, levels: {...colony.levels}, stocks: colony.stocks};
     if (active) {
-      const {hourly, capacity} = economy(rules, world.settings, colony, cursor.levels, colony.percentages);
-      cursor.stocks = accrue(cursor.stocks, hourly, capacity, active.due_ms - world.simulated_ms);
+      cursor.stocks = produceStocks(rules, world.settings, colony, cursor.levels, colony.percentages,
+        cursor.stocks, active.due_ms - world.simulated_ms);
       cursor.time = active.due_ms;
       cursor.levels[active.payload.building] = active.payload.level;
     }
@@ -286,10 +285,10 @@ export class Game {
       .where(and(eq(events.colony_id, colony.id), ne(events.status, "pending")))
       .orderBy(desc(events.resolved_ms), desc(events.id)).limit(10).all();
     const {hourly, capacity, generated, demand, efficiency} = economy(
-      rules, world.settings, colony, colony.levels, colony.percentages);
+      rules, world.settings, colony, colony.levels, colony.percentages, colony.stocks[2].numerator > 0n);
     const resource_details = hourly.map((rate, index) => {
       const missing = new Fraction(capacity[index]).subtract(colony.stocks[index]);
-      const fill = missing.numerator <= 0n ? 0n : rate.numerator === 0n ? null :
+      const fill = missing.numerator <= 0n ? 0n : rate.numerator <= 0n ? null :
         missing.multiply(new Fraction(HOUR)).divide(rate).ceil();
       return {per_hour: String(rate), per_minute: String(rate.divide(new Fraction(60))),
         full_in_ms: fill !== null && fill <= BigInt(MAX_MS) ? Number(fill) : null};
@@ -312,6 +311,7 @@ export class Game {
         addEffect("storage", resource, after.capacity[index] - baseline.capacity[index]);
       });
       addEffect("power", "energy", after.generated.floor() - baseline.generated.floor());
+      addEffect("consumption", "volatiles", after.nominalFuel.floor() - baseline.nominalFuel.floor());
       const gap = after.demand.subtract(after.generated);
       const oldGap = baseline.demand.subtract(baseline.generated);
       const reason = full ? "La file est pleine." : entry.legacy ? "Bastion polyvalent hérité." : offer.reason;

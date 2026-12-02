@@ -84,6 +84,11 @@ test("détail des réserves au survol et démolition depuis la fiche", async ({p
   await expect(page.getByRole("heading", {name: "Bastion d’alliage"})).toBeVisible();
   await expect(page.getByRole("heading", {name: "Bastion de silice"})).toBeVisible();
   await expect(page.getByRole("heading", {name: "Bastion de volatils"})).toBeVisible();
+  await expect(page.locator("main > section > h2")).toHaveText(["Mines", "Bastions", "Énergie", /File de construction\s*0 \/ 10/]);
+  const reactor = page.getByRole("region", {name: "Énergie"}).getByRole("article")
+    .filter({has: page.getByRole("heading", {name: "Réacteur de fusion"})});
+  await expect(reactor.getByText("−11", {exact: true})).toBeVisible();
+  await expect(reactor.locator("img")).toHaveAttribute("src", "/media/assets/buildings/fusion.thumb.webp");
   await request.post(`${address}/build`, {
     data: {colony: paused.colonies[0].id, building: "foundry", level: 1},
   });
@@ -156,11 +161,14 @@ test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, re
   const panel = page.getByRole("complementary", {name: "Planètes"});
   await expect(panel.getByRole("button", {name: /Aster/})).toHaveAttribute("aria-pressed", "true");
   await expect(panel.getByText("Emplacement libre")).toHaveCount(3);
+  const mines = page.getByRole("region", {name: "Mines"});
+  const minesTop = await mines.evaluate(element => (element as HTMLElement).offsetTop);
   for (let level = 1; level <= 4; level++) {
     const action = level === 1 ? "Construire" : "Ajouter à la file";
     await page.getByRole("button", {name: `${action} Fonderie orbitale niveau ${level}`}).click();
   }
   await expect(page.getByRole("heading", {name: /File de construction 4 \/ 10/})).toBeVisible();
+  expect(await mines.evaluate(element => (element as HTMLElement).offsetTop)).toBe(minesTop);
   await expect(page.getByRole("list", {name: "Coût total de la file"}).getByText("770")).toBeVisible();
   await expect(page.getByRole("list", {name: "Chantiers programmés"}).getByRole("img", {name: /Réserves insuffisantes/})).toBeVisible();
   await page.getByRole("button", {name: "Retirer Fonderie orbitale niveau 4"}).click();

@@ -121,13 +121,15 @@ th, td { padding: .62rem 1rem; text-align: left; overflow-wrap: anywhere; }
 thead th { color: var(--muted); font-weight: 500; font-size: .8rem; }
 tbody tr { border-top: 1px solid var(--line); }
 .building-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); gap: 1rem; }
-.card-art { height: 105px; position: relative; overflow: hidden; background:
+.building-section { display: grid; gap: .75rem; }
+.building-section > h2 { font-size: 1.16rem; }
+.building-section .building-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); }
+.card-art { aspect-ratio: 16 / 8.5; position: relative; overflow: hidden; background:
   linear-gradient(95deg, #0a1828c0, transparent),
   repeating-linear-gradient(130deg, #20354a 0 12px, #2e465d 12px 14px, #192b3d 14px 36px);
 }
 .energy .card-art { background: repeating-linear-gradient(25deg, #3a534d 0 12px, #608774 12px 13px, #1d3938 13px 36px); }
 .storage .card-art, .facility .card-art { background: repeating-linear-gradient(145deg, #303f53 0 18px, #516376 18px 19px, #1d283c 19px 42px); }
-.card-art span { position: absolute; bottom: .7rem; left: .8rem; padding: .15rem .5rem; background: #0b1825; color: #b6e0e5; font-size: .72rem; letter-spacing: .09em; text-transform: uppercase; }
 .card-body { padding: .9rem; display: grid; align-content: start; gap: .65rem; }
 .card-title { display: flex; align-items: baseline; justify-content: space-between; gap: .7rem; }
 .card-title span { flex-shrink: 0; color: var(--signal); font-size: .82rem; }
@@ -138,6 +140,7 @@ tbody tr { border-top: 1px solid var(--line); }
 .costs strong, .gains strong { overflow-wrap: anywhere; }
 .gains li { border-radius: 5px; border: 1px solid #355344; padding: .18rem .4rem .18rem .18rem; color: #a9edc9; }
 .gains small { color: inherit; }
+.gains li.fuel-cost { color: #f0d998; border-color: #675638; }
 .card-body .power-hint { display: flex; align-items: center; gap: .45rem; color: #f0d998; font-size: .8rem; }
 .warning-icon { display: grid; place-items: center; width: 1.12rem; height: 1.12rem; flex-shrink: 0;
   border: 1px solid currentColor; border-radius: 50%; font-weight: 800; line-height: 1; }
