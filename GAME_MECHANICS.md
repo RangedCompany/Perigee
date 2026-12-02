@@ -12,4 +12,8 @@ La file peut contenir dix chantiers par colonie, dont un actif. Le coût total i
 
 L’annulation du chantier actif avant échéance rend ses coûts, y compris au-delà du plafond de stockage. Le retrait d’un ordre en attente ne modifie pas les réserves. Le journal affiche les dix derniers chantiers résolus. La vue Galaxie affiche les positions libres et les colonies sauvegardées dans chaque système. Les flèches permettent de passer de la dernière galaxie ou du dernier système au premier.
 
+La démolition retire un niveau à l’achèvement et libère une parcelle. La fiche présente le prix et la durée avant mise en file. Démolir un bastion peut placer la réserve au-dessus du nouveau plafond. Le stock est alors conservé et sa production reprend quand il redescend sous la capacité.
+
+Chaque nouveau bastion augmente la capacité d’une seule ressource. Les bastions polyvalents déjà construits et les ordres déjà planifiés sont conservés. Une fois retirés, seuls les trois bastions spécialisés peuvent être reconstruits.
+
 La console optionnelle commande l’horloge. Les profils standard et personnalisé sont propres à Périgée. Le choix du profil et de la console est sauvegardé par partie.

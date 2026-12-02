@@ -38,6 +38,14 @@ function rationalFloor(value: string) {
   return BigInt(numerator) / BigInt(denominator);
 }
 
+function readableRate(value: string) {
+  const [numerator, denominator = 1n] = value.split("/").map(BigInt);
+  const scaled = numerator * 1000n / denominator;
+  if (scaled === 0n && numerator > 0n) return "< 0,001";
+  const decimals = String(scaled % 1000n).padStart(3, "0").replace(/0+$/, "");
+  return `${qty(scaled / 1000n)}${decimals ? `,${decimals}` : ""}`;
+}
+
 function energyShortfall(value: string) {
   const [numerator, denominator = 1n] = value.split("/").map(BigInt);
   const tenths = (numerator * 10n + denominator - 1n) / denominator;
@@ -49,6 +57,15 @@ function duration(ms: number | null) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map(value => String(value).padStart(2, "0")).join(":");
+}
+
+function fillDelay(ms: number) {
+  const seconds = Math.ceil(ms / 1000);
+  const days = Math.floor(seconds / 86400);
+  if (!days) return duration(ms);
+  const hours = Math.floor(seconds / 3600) % 24;
+  const minutes = Math.floor(seconds / 60) % 60;
+  return `${number.format(days)} j ${hours} h ${minutes} min`;
 }
 
 async function api<T>(path: string, data?: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
@@ -74,12 +91,24 @@ function ResourceIcon({resource}: {resource: BuildingEffect["resource"]}) {
 function Resources({colony}: {colony?: Colony}) {
   return <header className="resources" aria-label="Réserves de la colonie">
     {colony ? <>
-      {resources.map((resource, index) => <div className="reserve" key={resource}>
-        <ResourceIcon resource={resource} />
-        <div><small>{resourceNames[resource]}</small><strong>{qty(colony.stocks[index])}</strong></div>
-        {colony.hourly[index] !== "0" &&
-          <span className="income" title="Production effective par heure">+{qty(colony.hourly[index])}/h</span>}
-      </div>)}
+      {resources.map((resource, index) => {
+        const detail = colony.resource_details[index];
+        const fill = detail.full_in_ms;
+        const tooltip = `reserve-${resource}`;
+        return <div className="reserve reserve-details" key={resource} tabIndex={0} aria-describedby={tooltip}>
+          <ResourceIcon resource={resource} />
+          <div><small>{resourceNames[resource]}</small><strong>{qty(colony.stocks[index])}</strong></div>
+          {colony.hourly[index] !== "0" && <span className="income">+{qty(colony.hourly[index])}/h</span>}
+          <div className="reserve-tooltip" role="tooltip" id={tooltip}>
+            <dl><div><dt>Production / h</dt><dd>{readableRate(detail.per_hour)}</dd></div>
+              <div><dt>Production / min</dt><dd>{readableRate(detail.per_minute)}</dd></div>
+              <div><dt>Capacité maximale</dt><dd>{qty(colony.capacity[index])}</dd></div>
+              <div><dt>Plein dans</dt><dd>{fill === 0 ? "Plein" : fill === null
+                ? (detail.per_hour === "0" ? "Production nulle" : "Indéterminé") : fillDelay(fill)}</dd></div>
+            </dl><small>Au rythme actuel · temps simulé</small>
+          </div>
+        </div>;
+      })}
       <div className="reserve"><ResourceIcon resource="energy" />
         <div><small>Énergie</small><strong>{qty(rationalFloor(colony.power.generated))}
           <small> / {qty(rationalFloor(colony.power.demand))}</small></strong></div>
@@ -114,11 +143,12 @@ function Queue({world, colony, send, sampled, showResourceLink = false}: {
       {showResourceLink && <a href="#industry">Ouvrir les ressources ↗</a>}</div> :
       <><ol className="queue-list" aria-label="Chantiers programmés">
         {event && <li className="queue-body"><div><strong>{name(event.payload.building)}</strong>
-          <small>Niveau {event.payload.level} en construction</small></div>
+          <small>{event.payload.operation === "demolish" ? `Démolition vers le niveau ${event.payload.level}`
+            : `Niveau ${event.payload.level} en construction`}</small></div>
           <time className="countdown">{remaining(event.due_ms)}</time>
           <button className="quiet" onClick={() => send("cancel", {colony: colony.id, event: event.id})}>Annuler</button></li>}
         {colony.queued.map(job => <li className="queue-body" key={job.id}>
-          <div><strong>{name(job.building)} · niv. {job.level}</strong>
+          <div><strong>{job.operation === "demolish" && "Démolir · "}{name(job.building)} · niv. {job.level}</strong>
             <small>{job.start_ms === null ? "En attente" : `Départ dans ${remaining(job.start_ms)}`}</small></div>
           {job.warning && <span className="warning-icon queue-warning" title={job.warning}
             role="img" aria-label={job.warning}>!</span>}
@@ -172,7 +202,7 @@ function ProductionControl({colony, building, saved, send}: {colony: number; bui
 
 function BuildingCard({colony, building, art, send}: {colony: Colony; building: Offer; art: Asset[]; send: Send}) {
   const level = colony.levels[building.id] ?? 0;
-  const saved = colony.percentages[building.id] ?? 100;
+  const demolition = building.demolition;
   const actionLabel = colony.construction || colony.queued.length || building.funding_warning
     ? "Ajouter à la file" : "Construire";
   return <article className={`card ${building.kind}`}>
@@ -194,9 +224,7 @@ function BuildingCard({colony, building, art, send}: {colony: Colony; building: 
         <span className="warning-icon" aria-hidden="true">!</span>
         <span>Énergie après travaux <strong>{energyShortfall(building.energy_deficit)}</strong></span>
       </p>}
-      {building.can_set_output && level > 0 && <ProductionControl key={saved}
-        colony={colony.id} building={building} saved={saved} send={send} />}
-      <div className="build-action">
+      {!building.legacy && <div className="build-action">
         <button disabled={Boolean(building.reason)} aria-label={`${actionLabel} ${building.name} niveau ${building.next_level}`}
           onClick={() => send("build", {colony: colony.id, building: building.id, level: building.next_level})}>
           {actionLabel}
@@ -204,15 +232,26 @@ function BuildingCard({colony, building, art, send}: {colony: Colony; building: 
         {building.funding_warning && <span className="warning-icon queue-warning" role="img"
           title="Le chantier devra attendre les réserves ou la résolution de la file."
           aria-label="Démarrage à vérifier">!</span>}
-      </div>
+      </div>}
       {building.reason && <p className="detail">{building.reason}</p>}
+      {level > 0 && demolition && <details className="demolition">
+        <summary>Démolir un niveau</summary>
+        <p>Vers le niveau {demolition.level} · {duration(demolition.duration_ms)}</p>
+        <Cost values={demolition.cost} label="Coût de démolition" />
+        <button className="quiet" disabled={Boolean(demolition.reason)}
+          onClick={() => send("demolish", {colony: colony.id, building: building.id, level: demolition.level})}>
+          Programmer la démolition
+        </button>
+      </details>}
     </div></article>;
 }
 
 function ConstructionView({world, colony, art, sampled, send, facilities}: {
   world: World; colony: Colony; art: Asset[]; sampled: number; send: Send; facilities: boolean;
 }) {
-  const visible = colony.buildings.filter(building => (building.kind === "facility") === facilities);
+  const visible = colony.buildings.filter(building => (building.kind === "facility") === facilities
+    && (!building.legacy || colony.levels[building.id] || colony.construction?.payload.building === building.id
+      || colony.queued.some(job => job.building === building.id)));
   return <><h1>{facilities ? "Installations" : "Ressources"}</h1>
     <Queue world={world} colony={colony} sampled={sampled} send={send} />
     <div className="building-grid">{visible.map(building => <BuildingCard
@@ -319,7 +358,8 @@ function ProductionView({colony, send}: {colony: Colony; send: Send}) {
 function Journal({colony}: {colony: Colony}) {
   return <><h1>Journal de la colonie</h1><section className="panel"><h2>Derniers chantiers</h2>
     {colony.history.length ? <ol className="history">{colony.history.map(event => <li key={event.id}>
-      <strong>{colony.buildings.find(item => item.id === event.payload.building)?.name} · niv. {event.payload.level}</strong>
+      <strong>{event.payload.operation === "demolish" && "Démolition · "}
+        {colony.buildings.find(item => item.id === event.payload.building)?.name} · niv. {event.payload.level}</strong>
       <span>{event.status === "completed" ? "Terminé" : "Annulé"} · T+{duration(event.resolved_ms)}</span>
     </li>)}</ol> : <p className="muted inset">Aucun chantier terminé ou annulé.</p>}</section></>;
 }
@@ -517,8 +557,12 @@ function App() {
         {worlds.map(world => <option key={world.id} value={world.id}>{world.name}</option>)}
         <option value={0}>Nouvel univers</option>
       </select>
-      <nav aria-label="Commandement">{links.filter(([page]) => page !== "admin" || state?.universe.settings.admin)
-        .map(([id, icon, label]) => <a key={id} href={`#${id}`} aria-current={page === id ? "page" : undefined}>
+      <nav aria-label="Commandement">{links.filter(([item]) =>
+        item !== "production" && (item !== "admin" || state?.universe.settings.admin))
+        .map(([id, icon, label]) => id === "industry" ? <div className="nav-resource" key={id}>
+          <a href="#industry" aria-current={page === id ? "page" : undefined}><span aria-hidden="true">{icon}</span> {label}</a>
+          <a className="nav-child" href="#production" aria-current={page === "production" ? "page" : undefined}>Rendements</a>
+        </div> : <a key={id} href={`#${id}`} aria-current={page === id ? "page" : undefined}>
           <span aria-hidden="true">{icon}</span> {label}</a>)}</nav>
       <div className="rail-footer"><span /> Simulation locale</div>
     </aside>

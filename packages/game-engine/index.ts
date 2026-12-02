@@ -151,7 +151,7 @@ export class Game {
         world.paused = data.paused;
         world.rate = integer(data.rate, 1, 1000, "Accélération");
       }
-      if (action === "build" || action === "cancel" || action === "cancelQueued" || action === "production") {
+      if (action === "build" || action === "demolish" || action === "cancel" || action === "cancelQueued" || action === "production") {
         const colony = rows.get(integer(data.colony, 1, MAX_MS, "Colonie"));
         if (!colony) throw new GameError("Colonie introuvable.");
         this.colonyAction(world, colony, rules, action, data);
@@ -184,7 +184,8 @@ export class Game {
       if (active) {
         if (active.due_ms > target) break;
         produce(active.due_ms);
-        colony.levels[active.payload.building] = active.payload.level;
+        if (active.payload.level > 0) colony.levels[active.payload.building] = active.payload.level;
+        else delete colony.levels[active.payload.building];
         db.update(events).set({status: "completed", resolved_ms: active.due_ms}).where(eq(events.id, active.id)).run();
         changed = true;
         active = undefined;
@@ -193,7 +194,7 @@ export class Game {
       if (!head) break;
       const building = rules.buildings.find(entry => entry.id === head.building)!;
       const cursor = {time: colony.last_ms, levels: colony.levels, stocks: colony.stocks};
-      const {cost, level, duration, reason} = quote(rules, world.settings, colony, cursor, building);
+      const {cost, level, duration, reason} = quote(rules, world.settings, colony, cursor, building, head.operation);
       if (reason) break;
       const {wait} = funding(rules, world.settings, colony, cursor, cost);
       if (wait === null || BigInt(colony.last_ms) + wait + duration > BigInt(MAX_MS)) break;
@@ -206,7 +207,7 @@ export class Game {
       colony.stocks = colony.stocks.map((stock, index) => stock.subtract(new Fraction(cost[index])));
       active = db.insert(events).values({
         universe_id: world.id, colony_id: colony.id, due_ms: start + Number(duration),
-        kind: "construction", payload: {building: building.id, level, cost: cost.map(String)},
+        kind: "construction", payload: {building: building.id, level, cost: cost.map(String), operation: head.operation},
       }).returning().get();
       db.delete(constructionQueue).where(eq(constructionQueue.id, head.id)).run();
       changed = true;
@@ -233,14 +234,15 @@ export class Game {
       cursor.time = active.due_ms;
       cursor.levels[active.payload.building] = active.payload.level;
     }
-    const queued = this.queued(colony.id).map(({id, building}) => ({
-      id, building, ...projectJob(rules, world.settings, colony, cursor, rules.buildings.find(entry => entry.id === building)!),
+    const queued = this.queued(colony.id).map(({id, building, operation}) => ({
+      id, building, operation,
+      ...projectJob(rules, world.settings, colony, cursor, rules.buildings.find(entry => entry.id === building)!, operation),
     }));
     return {cursor, queued};
   }
 
   private colonyAction(world: World, colony: ColonyRow, rules: Registry,
-    action: "build" | "cancel" | "cancelQueued" | "production",
+    action: "build" | "demolish" | "cancel" | "cancelQueued" | "production",
     data: Record<string, unknown>) {
     const pending = this.pending(colony.id);
     const db = this.database.db;
@@ -270,10 +272,11 @@ export class Game {
     }
     const {cursor, queued} = this.plan(world, colony, rules, pending);
     if (queued.length + Number(Boolean(pending)) >= CONSTRUCTION_LIMIT) throw new GameError("La file est pleine.");
-    const offer = quote(rules, world.settings, colony, cursor, building);
+    if (action === "build" && building.legacy) throw new GameError("Ce bastion a été remplacé par trois bâtiments spécialisés.");
+    const offer = quote(rules, world.settings, colony, cursor, building, action);
     if (data.level !== offer.level) throw new GameError("Le niveau a changé. Actualisez la fiche.");
     if (offer.reason) throw new GameError(offer.reason);
-    db.insert(constructionQueue).values({colony_id: colony.id, building: building.id}).run();
+    db.insert(constructionQueue).values({colony_id: colony.id, building: building.id, operation: action}).run();
   }
 
   private colonyView(world: World, colony: ColonyRow, rules: Registry): Colony {
@@ -284,10 +287,20 @@ export class Game {
       .orderBy(desc(events.resolved_ms), desc(events.id)).limit(10).all();
     const {hourly, capacity, generated, demand, efficiency} = economy(
       rules, world.settings, colony, colony.levels, colony.percentages);
+    const resource_details = hourly.map((rate, index) => {
+      const missing = new Fraction(capacity[index]).subtract(colony.stocks[index]);
+      const fill = missing.numerator <= 0n ? 0n : rate.numerator === 0n ? null :
+        missing.multiply(new Fraction(HOUR)).divide(rate).ceil();
+      return {per_hour: String(rate), per_minute: String(rate.divide(new Fraction(60))),
+        full_in_ms: fill !== null && fill <= BigInt(MAX_MS) ? Number(fill) : null};
+    });
     const baseline = economy(rules, world.settings, colony, cursor.levels, colony.percentages);
+    const full = queued.length + Number(Boolean(pending)) >= CONSTRUCTION_LIMIT;
     const buildings: Offer[] = rules.buildings.map(entry => {
       const offer = quote(rules, world.settings, colony, cursor, entry);
-      const forecast = projectJob(rules, world.settings, colony, {...cursor}, entry);
+      const forecast = projectJob(rules, world.settings, colony, {...cursor}, entry, "build");
+      const removal = cursor.levels[entry.id] > 0
+        ? quote(rules, world.settings, colony, cursor, entry, "demolish") : null;
       const levels = {...cursor.levels, [entry.id]: offer.level};
       const after = economy(rules, world.settings, colony, levels, colony.percentages);
       const effects: BuildingEffect[] = [];
@@ -301,10 +314,13 @@ export class Game {
       addEffect("power", "energy", after.generated.floor() - baseline.generated.floor());
       const gap = after.demand.subtract(after.generated);
       const oldGap = baseline.demand.subtract(baseline.generated);
-      const reason = queued.length + Number(Boolean(pending)) >= CONSTRUCTION_LIMIT ? "La file est pleine." : offer.reason;
+      const reason = full ? "La file est pleine." : entry.legacy ? "Bastion polyvalent hérité." : offer.reason;
       return {...entry, next_level: offer.level, cost: offer.cost.map(String),
         duration_ms: offer.duration > BigInt(MAX_MS) ? null : Number(offer.duration), reason,
         funding_warning: !reason && forecast.warning !== null,
+        demolition: removal && {level: removal.level, cost: removal.cost.map(String),
+          duration_ms: removal.duration > BigInt(MAX_MS) ? null : Number(removal.duration),
+          reason: full ? "La file est pleine." : removal.reason},
         hourly_after: after.hourly.map(value => String(value.floor())),
         effects, energy_deficit: gap.numerator > 0n && oldGap.lessThan(gap) ? String(gap) : null,
         can_set_output: Boolean(entry.power || entry.output.some(Boolean))};
@@ -315,7 +331,7 @@ export class Game {
       String(costs.reduce((sum, cost) => sum + BigInt(cost?.[index] ?? "0"), 0n)));
     return {...details, hourly: hourly.map(value => String(value.floor())), capacity: capacity.map(String),
       stocks: colony.stocks.map(value => String(value.floor())), buildings, construction: pending ?? null, history,
-      queued, construction_total,
+      queued, construction_total, resource_details,
       power: {generated: String(generated), demand: String(demand), efficiency: Number(efficiency.multiply(new Fraction(100)).floor())}};
   }
 }

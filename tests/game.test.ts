@@ -233,7 +233,7 @@ describe("simulation et SQLite", () => {
     const archived = join(directory, "archive.sqlite3");
     await backup(game.database.sqlite, archived);
     const connection = new DatabaseSync(archived, {readOnly: true});
-    try { expect(connection.prepare("PRAGMA user_version").get()?.user_version).toBe(3); }
+    try { expect(connection.prepare("PRAGMA user_version").get()?.user_version).toBe(4); }
     finally { connection.close(); }
     const restored = new Game(archived, () => wall);
     try {expect(restored.state(world).colonies[0].construction?.payload.cost).toEqual(["95", "30", "0"]);}
@@ -329,5 +329,41 @@ describe("simulation et SQLite", () => {
     expect(game.galaxy(world, other, 40)).toEqual({galaxy: other, system: 40, positions: 12, colonies: []});
     expect(() => game.galaxy(world, 4, 1)).toThrow("Galaxie");
     expect(() => game.galaxy(world, 1, 41)).toThrow("Système");
+  });
+
+  test("détails des réserves exacts et bastions spécialisés", () => {
+    const world = create();
+    const initial = colony(world);
+    expect(initial.resource_details[0]).toEqual({per_hour: "30", per_minute: "1/2", full_in_ms: 1_140_000_000});
+    expect(initial.resource_details[2]).toEqual({per_hour: "0", per_minute: "0", full_in_ms: null});
+    const db = game.database.db;
+    db.update(colonies).set({stocks: ["10000", "1000", "0"]}).where(eq(colonies.id, initial.id)).run();
+    expect(colony(world).resource_details[0].full_in_ms).toBe(0);
+    build(world, "alloy_vault");
+    game.state(world, "advance", {seconds: 58});
+    expect(colony(world).capacity).toEqual(["12500", "10000", "10000"]);
+    expect(colony(world).buildings.find(item => item.id === "alloy_vault")?.cost).toEqual(["2000", "0", "0"]);
+  });
+
+  test("démolition dans la file, remboursement et conservation d’un stock au-delà du nouveau plafond", () => {
+    const world = create();
+    const id = colony(world).id;
+    const db = game.database.db;
+    db.update(colonies).set({stocks: ["12500", "500", "10"], levels: {alloy_vault: 1, vault: 1}})
+      .where(eq(colonies.id, id)).run();
+    expect(colony(world).capacity).toEqual(["15000", "11800", "11200"]);
+    expect(() => game.state(world, "build", {colony: id, building: "vault", level: 2})).toThrow("spécialisés");
+    const input = {colony: id, building: "vault", level: 0};
+    const demolition = game.state(world, "demolish", input).colonies[0];
+    expect(demolition.construction?.payload).toMatchObject({operation: "demolish", cost: ["91", "37", "10"]});
+    const refunded = game.state(world, "cancel", {colony: id, event: demolition.construction?.id}).colonies[0];
+    expect(refunded.stocks).toEqual(["12500", "500", "10"]);
+    game.state(world, "demolish", input);
+    game.state(world, "demolish", {colony: id, building: "alloy_vault", level: 0});
+    expect(colony(world).queued[0].operation).toBe("demolish");
+    const finished = game.state(world, "advance", {seconds: 116}).colonies[0];
+    expect(finished.capacity).toEqual(["10000", "10000", "10000"]);
+    expect(finished.levels).toEqual({});
+    expect(BigInt(finished.stocks[0])).toBeGreaterThan(10_000n);
   });
 });

@@ -1,5 +1,12 @@
 # Historique
 
+## Réserves et démolition
+
+- Détail des réserves au survol ou au clavier, avec débit par heure et minute, capacité et délai de remplissage.
+- Un bastion par ressource. Les anciens bastions polyvalents déjà construits ou planifiés restent utilisables.
+- Démolition d’un niveau via la file, avec coût et délai annoncés.
+- Les curseurs sont regroupés dans Rendements, accessible à côté de Ressources.
+
 ## File et galaxie
 
 - File de construction par colonie avec dix places, coût total, prévision de pénurie et reprise automatique.

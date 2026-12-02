@@ -1,6 +1,7 @@
 export const MAX_MS = Number.MAX_SAFE_INTEGER;
-export const ACTIONS = ["build", "cancel", "cancelQueued", "production", "clock", "advance"] as const;
+export const ACTIONS = ["build", "demolish", "cancel", "cancelQueued", "production", "clock", "advance"] as const;
 export const CONSTRUCTION_LIMIT = 10;
+export type ConstructionOperation = "build" | "demolish";
 export type Action = typeof ACTIONS[number];
 export type Mode = "standard" | "custom";
 export type Triple<T> = [T, T, T];
@@ -30,28 +31,30 @@ export interface Building {
   power: number;
   capacity: Triple<number>;
   requires: Record<string, number>;
+  legacy?: boolean;
 }
 export interface BuildingEffect {
   kind: "production" | "storage" | "power";
   resource: "alloy" | "silica" | "volatiles" | "energy";
   amount: string;
 }
-export type Offer = Pick<Building, "id" | "name" | "description" | "kind" | "requires"> & {
+export type Offer = Pick<Building, "id" | "name" | "description" | "kind" | "requires" | "legacy"> & {
   next_level: number; cost: string[]; duration_ms: number | null;
   reason: string | null; hourly_after: string[]; can_set_output: boolean;
   effects: BuildingEffect[]; energy_deficit: string | null;
   funding_warning: boolean;
+  demolition: {level: number; cost: string[]; duration_ms: number | null; reason: string | null} | null;
 };
 export interface WorldSummary { id: number; name: string; seed: string; mode: Mode }
 export interface World extends WorldSummary {
   rule_version: number; settings: Settings; simulated_ms: number; paused: boolean; rate: number;
 }
 export interface Job {
-  id: number; due_ms: number; payload: {building: string; level: number; cost: string[]};
+  id: number; due_ms: number; payload: {building: string; level: number; cost: string[]; operation?: ConstructionOperation};
   status: "pending" | "completed" | "cancelled"; resolved_ms: number | null;
 }
 export interface QueuedJob {
-  id: number; building: string; level: number; cost: string[];
+  id: number; building: string; level: number; cost: string[]; operation: ConstructionOperation;
   start_ms: number | null; due_ms: number | null; warning: string | null;
 }
 export interface GalaxySystem {
@@ -62,6 +65,7 @@ export interface Colony {
   id: number; name: string; galaxy: number; system: number; position: number; temperature: number;
   diameter: number; fields: number; levels: Record<string, number>; percentages: Record<string, number>;
   stocks: string[]; hourly: string[]; capacity: string[];
+  resource_details: {per_hour: string; per_minute: string; full_in_ms: number | null}[];
   power: {generated: string; demand: string; efficiency: number};
   buildings: Offer[]; construction: Job | null; queued: QueuedJob[]; construction_total: string[]; history: Job[];
 }

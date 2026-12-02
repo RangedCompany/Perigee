@@ -26,3 +26,17 @@ Consultation le **2 décembre 2026**. La version **13.2.0-r3** a été annoncée
 - **Hubble FR, 13.2.0-r3.** L’API publique consultée le 2 décembre 2026 retourne `speed=10`, `researchDurationDivisor=2`, les trois vitesses de flotte à 5, `globalDeuteriumSaveFactor=0.5` et `bonusFields=70`. Le relevé de Hubble confirme l’affichage ×20 en recherche. [API Gameforge](https://s289-fr.ogame.gameforge.com/api/serverData.xml) · [Relevé de Hubble](documentation/references.md)
 - **Portée des multiplicateurs.** Le guide Gameforge d’octobre 2026 associe l’économie à la production, aux bâtiments et à la construction de vaisseaux. Il distingue la recherche, les trois vitesses de flotte et la consommation. La [page du wiki Server Settings](https://ogame.fandom.com/wiki/Server_Settings) était disponible en extrait indexé. Ses plages historiques sont plus étroites. Pour la recherche, le forum actuel affiche notamment Quasi-Stellar à économie ×4 et recherche ×16. [Guide Gameforge](https://board.us.ogame.gameforge.com/index.php?pageNo=4&user-post-list%2F36131-admin-shinesun%2F=) · [Réglages des univers anglais](https://board.en.ogame.gameforge.com/)
 - **Départ standard.** Un manuel archivé documente 500 métal, 500 cristal et zéro deutérium à la création. Le guide de colonisation donne 163 parcelles de base. Le tutoriel plus récent donne 30 métal et 15 cristal par heure à ×1, contre 20 et 10 dans le manuel plus ancien. Les stocks de départ ne figurent pas dans l’API publique de Hubble. [Manuel archivé](https://forum.es.ogame.gameforge.com/forum/thread/198-cap%C3%ADtulo-02-manual-de-ogame-hacia-la-expansi%C3%B3n-de-tu-imperio-una-forma-de-comenz/) · [Guide de colonisation](https://board.en.ogame.gameforge.com/index.php?postID=7058830&thread%2F811498-guide-11-colonising-guide%2F=) · [Tutoriel de production](https://board.en.ogame.gameforge.com/index.php?postID=7071413&thread%2F813417-tutorial-02-buildings%2F=)
+
+## Comparaison des coûts
+
+Relevé de niveau 1 sur les archives françaises et anglaises, sans bonus. Les bâtiments actuels de Périgée gardent leur équilibrage. Les nouveaux bastions reprennent les coûts et la croissance ×2 des entrepôts correspondants. Leurs capacités suivent les règles locales. [Forum français](https://board.fr.ogame.gameforge.com/index.php?postID=11765361&thread%2F710820-options-formules%2F=) · [Archives anglaises](https://board.en.ogame.gameforge.com/index.php?postID=842136&thread%2F78613-all-buildings-researches-fleets-and-defences%2F=)
+
+| Équivalence de fonction | Périgée, alliage / silice | OGame, métal / cristal | Croissance OGame |
+|---|---:|---:|---:|
+| Fonderie / mine de métal | 95 / 30 | 60 / 15 | ×1,5 |
+| Jardin silicaté / mine de cristal | 70 / 55 | 48 / 24 | ×1,6 |
+| Station cryogénique / synthétiseur | 110 / 55 en v2 | 225 / 75 | ×1,5 |
+| Champ photovoltaïque / centrale solaire | 80 / 40 | 75 / 30 | ×1,5 |
+| Bastions d’alliage, de silice et de volatils | 1 000 / 0, 1 000 / 500, 1 000 / 1 000 | Identique | ×2 |
+
+L’archive anglaise donne le coût de démolition en fonction du niveau cible et la réduction par les Ions. Périgée applique le niveau cible aux coefficients locaux. Une validation en jeu sur les serveurs actuels reste utile pour les bonus et cas particuliers. [Formules de démolition](https://board.en.ogame.gameforge.com/index.php?postID=6557706&thread%2F548906-formula-thread-v3%2F=)

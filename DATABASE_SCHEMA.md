@@ -14,3 +14,5 @@ Les éléments de coût et les stocks sont représentés en texte. Les montants 
 La migration 002 initialise chaque curseur de production au temps simulé déjà enregistré pour son univers. Les stocks d’un schéma 001 étaient à jour à cet instant. La prochaine lecture intègre la production entre ce curseur et le nouveau temps cible.
 
 La migration 003 ajoute la file et le réveil des chantiers en attente. Un chantier déjà actif garde son événement, son coût et son échéance.
+
+La migration 004 ajoute le type d’ordre à la file. Les ordres antérieurs gardent le type construction. Les nouveaux événements mémorisent le type dans leur charge utile.

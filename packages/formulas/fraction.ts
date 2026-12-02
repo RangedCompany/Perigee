@@ -40,7 +40,8 @@ export class Fraction {
     return new Fraction(this.numerator * other.denominator, this.denominator * other.numerator);
   }
 
-  power(exponent: number) {
+  power(exponent: number): Fraction {
+    if (exponent < 0) return new Fraction(this.denominator, this.numerator).power(-exponent);
     return new Fraction(this.numerator ** BigInt(exponent), this.denominator ** BigInt(exponent));
   }
 

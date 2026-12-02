@@ -18,3 +18,7 @@ Le [registre versionné](packages/game-data/index.ts) définit les règles de P�
 La fonderie coûte 95 alliages et 30 silices au niveau 1, puis 142 et 48 au niveau 2. Sa première construction dure 36 s à ×1, 3,6 s à ×10, 360 ms à ×100 et 36 ms à ×1000 avec les autres coefficients neutres.
 
 La fiche affiche le gain nominal du prochain niveau, à rendement réglé et avec énergie suffisante. Si l’amélioration dégrade le bilan et le laisse en déficit, la fiche affiche le déficit total prévu, arrondi par excès au dixième. L’avertissement n’altère ni le prix ni la disponibilité du chantier.
+
+Une démolition vers le niveau `n` reprend la formule de coût au niveau cible, y compris l’exposant −1 pour revenir au niveau 0. Le calcul utilise les coûts et coefficients de Périgée. La réduction par la technologie Ions reste hors simulation. La durée repose sur le niveau démonté.
+
+Le délai de remplissage est le plafond de `(capacité − stock exact) × 3 600 000 / production horaire` en millisecondes simulées. Il vaut zéro quand la réserve atteint le plafond. Un débit nul donne un délai indéterminé lorsque la réserve manque de ressources. Les taux de l’infobulle sont affichés jusqu’au millième.

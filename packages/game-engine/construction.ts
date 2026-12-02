@@ -1,21 +1,26 @@
 import { accrue, constructionCost, constructionTime, economy, HOUR } from "../formulas/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import type { Registry } from "../game-data/index.js";
-import { MAX_MS, type Building, type Settings } from "../shared/index.js";
+import { MAX_MS, type Building, type ConstructionOperation, type Settings } from "../shared/index.js";
 
 type Site = {position: number; temperature: number; percentages: Record<string, number>; fields: number};
 export type Cursor = {time: number | null; levels: Record<string, number>; stocks: Fraction[]};
 
-export function quote(rules: Registry, settings: Settings, site: Site, cursor: Cursor, building: Building) {
+export function quote(rules: Registry, settings: Settings, site: Site, cursor: Cursor, building: Building,
+  operation: ConstructionOperation = "build") {
   const {levels} = cursor;
-  const level = (levels[building.id] ?? 0) + 1;
-  const cost = constructionCost(building, level, settings);
-  const duration = constructionTime(rules, building, level, levels.fabricator ?? 0, settings);
+  const current = levels[building.id] ?? 0;
+  const build = operation === "build";
+  const level = current + (build ? 1 : -1);
+  const pricedLevel = build ? level : Math.max(1, current);
+  const cost = constructionCost(building, Math.max(0, level), settings);
+  const duration = constructionTime(rules, building, pricedLevel, levels.fabricator ?? 0, settings);
   let reason: string | null = null;
-  if (level > rules.max_level) reason = "Niveau maximal atteint.";
-  else if (Object.values(levels).reduce((sum, value) => sum + value, 0) >= site.fields) {
+  if (level < 0) reason = "Aucun niveau à démolir.";
+  else if (level > rules.max_level) reason = "Niveau maximal atteint.";
+  else if (build && Object.values(levels).reduce((sum, value) => sum + value, 0) >= site.fields) {
     reason = "La colonie est à court de parcelles.";
-  } else if (Object.entries(building.requires).some(([key, required]) => (levels[key] ?? 0) < required)) {
+  } else if (build && Object.entries(building.requires).some(([key, required]) => (levels[key] ?? 0) < required)) {
     reason = "Prérequis incomplets.";
   } else if (duration > BigInt(MAX_MS - (cursor.time ?? 0))) {
     reason = "L’échéance dépasse la plage de l’horloge.";
@@ -36,8 +41,9 @@ export function funding(rules: Registry, settings: Settings, site: Site, cursor:
   return {wait, hourly, capacity};
 }
 
-export function projectJob(rules: Registry, settings: Settings, site: Site, cursor: Cursor, building: Building) {
-  const offer = quote(rules, settings, site, cursor, building);
+export function projectJob(rules: Registry, settings: Settings, site: Site, cursor: Cursor, building: Building,
+  operation: ConstructionOperation) {
+  const offer = quote(rules, settings, site, cursor, building, operation);
   const {cost, duration, level, reason} = offer;
   let start: number | null = null;
   let due: number | null = null;

@@ -55,11 +55,46 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await slider.focus();
   await slider.press("Home");
   await page.getByRole("button", {name: "Appliquer"}).click();
+  await expect(slider).toHaveValue("0");
+  await expect(page.getByRole("button", {name: "Appliquer"})).toBeDisabled();
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
-  await expect(foundry.getByText("0 %", {exact: true})).toBeVisible();
+  await expect(page.getByRole("slider")).toHaveCount(0);
   await expect(foundry.getByText("Énergie après travaux")).toHaveCount(0);
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
+});
+
+test("détail des réserves au survol et démolition depuis la fiche", async ({page, request}) => {
+  const {id} = await (await request.post("/api/universes", {
+    data: {name: "Démolition", seed: "stocks"},
+  })).json();
+  const address = `/api/universes/${id}`;
+  const paused = await (await request.post(`${address}/clock`, {data: {paused: true, rate: 1}})).json();
+  await page.goto("/#industry");
+  await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
+  await page.getByRole("link", {name: "Ressources", exact: true}).click();
+  const reserves = page.getByRole("banner", {name: "Réserves de la colonie"});
+  const alloy = reserves.locator('[aria-describedby="reserve-alloy"]');
+  await alloy.hover();
+  const detail = page.getByRole("tooltip");
+  await expect(detail).toContainText("Production / h");
+  await expect(detail).toContainText("0,5");
+  await expect(detail).toContainText("Capacité maximale");
+  await expect(detail).toContainText("Plein dans");
+  await expect(page.getByRole("heading", {name: "Bastion d’alliage"})).toBeVisible();
+  await expect(page.getByRole("heading", {name: "Bastion de silice"})).toBeVisible();
+  await expect(page.getByRole("heading", {name: "Bastion de volatils"})).toBeVisible();
+  await request.post(`${address}/build`, {
+    data: {colony: paused.colonies[0].id, building: "foundry", level: 1},
+  });
+  await request.post(`${address}/advance`, {data: {seconds: 36}});
+  const foundry = page.getByRole("article").filter({has: page.getByRole("heading", {name: "Fonderie orbitale"})});
+  await foundry.getByText("Démolir un niveau", {exact: true}).click();
+  await expect(foundry.getByRole("list", {name: "Coût de démolition"})).toBeVisible();
+  await foundry.getByRole("button", {name: "Programmer la démolition"}).click();
+  await expect(page.getByText("Démolition vers le niveau 0")).toBeVisible();
+  await request.post(`${address}/advance`, {data: {seconds: 36}});
+  await expect(foundry.getByText("Niv. 0", {exact: true})).toBeVisible();
 });
 
 test("configuration personnalisée, arrêt automatique du chantier et WebSocket", async ({page, request}) => {

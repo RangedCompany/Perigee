@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { Job, Mode, Settings } from "../shared/index.js";
+import type { ConstructionOperation, Job, Mode, Settings } from "../shared/index.js";
 
 export const universes = sqliteTable("universe", {
   id: integer().primaryKey(),
@@ -35,6 +35,7 @@ export const constructionQueue = sqliteTable("construction_queue", {
   id: integer().primaryKey({autoIncrement: true}),
   colony_id: integer().notNull().references(() => colonies.id),
   building: text().notNull(),
+  operation: text().$type<ConstructionOperation>().notNull().default("build"),
 });
 
 export const events = sqliteTable("event", {
