@@ -14,9 +14,10 @@ export function constructionCost(entry: Building, level: number, settings: Setti
     .multiply(multiplier).floor());
 }
 
-export function constructionTime(entry: Building, level: number, workshop: number, settings: Settings) {
+export function constructionTime(rules: Registry, entry: Building, level: number, workshop: number, settings: Settings) {
   const duration = F(entry.seconds * 1000).multiply(F(5, 4).power(level - 1));
-  const speed = exact(settings.global_speed).multiply(exact(settings.construction_speed))
+  const economySpeed = rules.constructionUsesEconomySpeed ? exact(settings.economy_speed) : F(1);
+  const speed = exact(settings.global_speed).multiply(economySpeed).multiply(exact(settings.construction_speed))
     .multiply(override(settings, entry.id, "speed")).multiply(F(4 + workshop, 4));
   return duration.divide(speed).ceil();
 }
@@ -47,9 +48,14 @@ export function economy(rules: Registry, settings: Settings, colony: {position: 
   demand = demand.multiply(exact(settings.power_demand));
   const efficiency = generated.lessThan(demand) ? generated.divide(demand) : F(1);
   const tempo = exact(settings.global_speed).multiply(exact(settings.economy_speed));
-  const hourly = rules.resources.map((resource, index) => F(rules.base_hourly[index])
-    .add(industry[index].multiply(efficiency)).multiply(tempo).multiply(exact(settings[`production_${resource}`])));
-  return {hourly, capacity: capacity.map(value => F(value).multiply(exact(settings.storage)).floor()),
+  const rates = rules.resources.map((resource, index) => {
+    const multiplier = tempo.multiply(exact(settings[`production_${resource}`]));
+    const base = F(rules.base_hourly[index]).multiply(multiplier);
+    const output = industry[index].multiply(multiplier);
+    return {actual: base.add(output.multiply(efficiency)), nominal: base.add(output)};
+  });
+  return {hourly: rates.map(rate => rate.actual), nominal: rates.map(rate => rate.nominal),
+    capacity: capacity.map(value => F(value).multiply(exact(settings.storage)).floor()),
     generated, demand, efficiency};
 }
 

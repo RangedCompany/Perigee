@@ -8,6 +8,7 @@ export const factorKeys = [
   "global_speed", "economy_speed", "construction_speed", "production_alloy",
   "production_silica", "production_volatiles", "power_output", "power_demand",
   "building_cost", "storage",
+  "research_speed", "fleet_peaceful_speed", "fleet_war_speed", "fleet_holding_speed", "fleet_fuel",
 ] as const;
 export type FactorKey = typeof factorKeys[number];
 export type Settings = Record<FactorKey, string> & {
@@ -29,9 +30,15 @@ export interface Building {
   capacity: Triple<number>;
   requires: Record<string, number>;
 }
+export interface BuildingEffect {
+  kind: "production" | "storage" | "power";
+  resource: "alloy" | "silica" | "volatiles" | "energy";
+  amount: string;
+}
 export type Offer = Pick<Building, "id" | "name" | "description" | "kind" | "requires"> & {
   next_level: number; cost: string[]; duration_ms: number | null;
   reason: string | null; hourly_after: string[]; can_set_output: boolean;
+  effects: BuildingEffect[]; energy_deficit: string | null;
 };
 export interface WorldSummary { id: number; name: string; seed: string; mode: Mode }
 export interface World extends WorldSummary {

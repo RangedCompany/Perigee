@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { colonies, events } from "../packages/database/schema.js";
+import { eq } from "drizzle-orm";
+import { colonies, events, universes } from "../packages/database/schema.js";
 import { constructionCost, constructionTime, economy, HOUR } from "../packages/formulas/index.js";
-import { currentRules, settingsFor } from "../packages/game-data/index.js";
+import { currentRules, registry, settingsFor } from "../packages/game-data/index.js";
 import { Game } from "../packages/game-engine/index.js";
 
 const foundry = currentRules.buildings[0];
@@ -25,18 +26,19 @@ test("coefficients et raccourcissement du chantier appliqués une seule fois", (
     overrides: {foundry: {speed: "2", cost: "2", output: "1.5"}},
   });
   expect(constructionCost(foundry, 1, settings)).toEqual([95n, 30n, 0n]);
-  expect(constructionTime(foundry, 1, 1, settings)).toBe(360n);
-  const {hourly} = economy(currentRules, settings, {position: 1, temperature: -100}, {foundry: 1}, {});
-  expect(hourly.map(String)).toEqual(["3240", "480", "160"]);
+  expect(constructionTime(currentRules, foundry, 1, 1, settings)).toBe(180n);
+  expect(constructionTime(registry(1), foundry, 1, 1, settings)).toBe(360n);
+  const {hourly} = economy(currentRules, settings, {position: 1, temperature: -100}, {foundry: 1, array: 1}, {});
+  expect(hourly.map(String)).toEqual(["3060", "300", "0"]);
 });
 
 test("déficit énergétique, température, position et rendement réglable", () => {
   const settings = settingsFor("standard", {});
   const climate = {position: 1, temperature: -100};
-  const deficit = economy(currentRules, settings, climate, {foundry: 2}, {});
+  const deficit = economy(registry(1), settings, climate, {foundry: 2}, {});
   expect([deficit.generated, deficit.demand, deficit.efficiency, deficit.hourly[0]].map(String))
     .toEqual(["12", "18", "2/3", "532/5"]);
-  const balanced = economy(currentRules, settings, climate, {array: 1, cryopump: 1}, {cryopump: 50});
+  const balanced = economy(registry(1), settings, climate, {array: 1, cryopump: 1}, {cryopump: 50});
   expect([balanced.generated, balanced.demand, balanced.efficiency, balanced.hourly[2]].map(String))
     .toEqual(["48", "15/2", "1", "49/2"]);
 });
@@ -47,6 +49,8 @@ test("validation des réglages", () => {
     expect(() => settingsFor("custom", invalid)).toThrow();
   }
   expect(() => settingsFor("standard", {economy_speed: 2})).toThrow();
+  expect(() => settingsFor("standard", {}, "unknown")).toThrow();
+  expect(() => settingsFor("custom", {}, "hubble")).toThrow();
 });
 
 describe("simulation et SQLite", () => {
@@ -80,11 +84,64 @@ describe("simulation et SQLite", () => {
     expect(game.settleDue()).toEqual([world]);
     const completed = colony(world);
     expect(completed.levels).toEqual({foundry: 1});
-    expect(completed.stocks[0]).toBe("345");
-    expect(completed.hourly[0]).toBe(String(84 * speed));
+    expect(completed.stocks[0]).toBe("405");
+    expect(completed.hourly[0]).toBe(String(30 * speed));
     expect(completed.history[0].resolved_ms).toBe(due);
     expect(colony(world).history).toHaveLength(1);
     expect(game.nextWake()).toBeNull();
+  });
+
+  test("Hubble applique l’économie ×10 aux stocks et chantiers, indépendamment de la recherche ×20", () => {
+    const world = game.create({name: "Référence Hubble", seed: "altair", preset: "hubble"});
+    const state = game.state(world);
+    expect(state.universe.settings).toMatchObject({
+      global_speed: "1", construction_speed: "1", economy_speed: "10", research_speed: "20",
+      fleet_peaceful_speed: "5", fleet_war_speed: "5", fleet_holding_speed: "5", fleet_fuel: "0.5",
+    });
+    expect(state.universe.rate).toBe(1);
+    expect(state.colonies[0].hourly).toEqual(["300", "150", "0"]);
+    expect(state.colonies[0].fields).toBe(233);
+    expect(build(world).construction?.due_ms).toBe(3600);
+    wall += 3600;
+    expect(colony(world).levels).toEqual({foundry: 1});
+  });
+
+  test("départ classique, avertissement sans blocage et production indépendante par mine", () => {
+    const world = create();
+    const initial = colony(world);
+    expect(initial).toMatchObject({stocks: ["500", "500", "0"], hourly: ["30", "15", "0"],
+      levels: {}, fields: 163, power: {generated: "0", demand: "0"}});
+    const foundryOffer = initial.buildings.find(item => item.id === "foundry");
+    expect(foundryOffer).toMatchObject({reason: null, energy_deficit: "9",
+      effects: [{resource: "alloy", kind: "production", amount: "48"}]});
+    build(world);
+    game.state(world, "advance", {seconds: 36});
+    const afterFoundry = colony(world);
+    expect(afterFoundry.power.demand).toBe("9");
+    expect(afterFoundry.hourly[0]).toBe("30");
+    expect(afterFoundry.buildings.find(item => item.id === "foundry")?.energy_deficit).toBe("18");
+    build(world, "array");
+    game.state(world, "advance", {seconds: 31});
+    expect(colony(world).hourly[0]).toBe("78");
+    const adjusted = game.state(world, "production", {colony: initial.id, building: "foundry", percent: 50}).colonies[0];
+    expect(adjusted.power.demand).toBe("9/2");
+    expect(adjusted.hourly).toEqual(["54", "15", "0"]);
+    build(world, "cryopump");
+    game.state(world, "advance", {seconds: 54});
+    expect(BigInt(colony(world).hourly[2])).toBeGreaterThan(0n);
+    expect(colony(world).percentages).toEqual({foundry: 50});
+  });
+
+  test("une ancienne partie garde sa vitesse de chantier et l’échéance enregistrée", () => {
+    const world = create({economy_speed: 10});
+    const db = game.database.db;
+    db.update(universes).set({rule_version: 1, settings: settingsFor("custom", {economy_speed: 10})})
+      .where(eq(universes.id, world)).run();
+    expect(build(world).construction?.due_ms).toBe(36_000);
+    restart();
+    wall += 3600;
+    expect(colony(world).construction?.due_ms).toBe(36_000);
+    expect(colony(world).hourly).toEqual(["360", "240", "80"]);
   });
 
   test("pause, avance, reprise et vitesse temporaire persistées", () => {
@@ -111,7 +168,7 @@ describe("simulation et SQLite", () => {
     wall += 2000;
     const state = game.state(capped);
     expect(state.universe.simulated_ms).toBe(HOUR + 2000);
-    expect(state.colonies[0].stocks[0]).toBe("428");
+    expect(state.colonies[0].stocks[0]).toBe("435");
     expect(game.state(capped)).toEqual(state);
     expect(game.state(disabled).universe.simulated_ms).toBe(2000);
     expect(colony(disabled).construction).not.toBeNull();
@@ -119,12 +176,12 @@ describe("simulation et SQLite", () => {
 
   test("prérequis, débit unique, remboursement, rejet des requêtes rejouées", () => {
     const world = create();
-    expect(() => build(world, "cryopump")).toThrow("Prérequis");
+    expect(() => build(world, "fabricator")).toThrow("Prérequis");
     const started = build(world);
     expect(() => build(world)).toThrow("créneau");
     const cancel = {colony: started.id, event: started.construction?.id};
-    expect(started.stocks).toEqual(["345", "210", "90"]);
-    expect(game.state(world, "cancel", cancel).colonies[0].stocks).toEqual(["440", "240", "90"]);
+    expect(started.stocks).toEqual(["405", "470", "0"]);
+    expect(game.state(world, "cancel", cancel).colonies[0].stocks).toEqual(["500", "500", "0"]);
     expect(() => game.state(world, "cancel", cancel)).toThrow();
     expect(colony(world).history).toHaveLength(1);
   });
@@ -145,8 +202,8 @@ describe("simulation et SQLite", () => {
     build(world);
     game.state(world, "advance", {seconds: 36});
     const adjusted = game.state(world, "production", {colony: colony(world).id, building: "foundry", percent: 0});
-    expect(adjusted.colonies[0].hourly).toEqual(["36", "24", "8"]);
-    expect(game.state(world, "advance", {seconds: 3_600_000}).colonies[0].stocks).toEqual(["6000", "6000", "6000"]);
+    expect(adjusted.colonies[0].hourly).toEqual(["30", "15", "0"]);
+    expect(game.state(world, "advance", {seconds: 3_600_000}).colonies[0].stocks).toEqual(["10000", "10000", "0"]);
   });
 
   test("console désactivable et génération reproductible", () => {

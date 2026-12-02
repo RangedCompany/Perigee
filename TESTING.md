@@ -15,4 +15,6 @@ Playwright utilise Chrome installé sur le poste, avec `PERIGEE_BROWSER=msedge` 
 
 Les règles v1 disposent de leur propre jeu de tests. Les calculateurs externes consultés servent au relevé des capacités de comparaison. Leurs résultats ne constituent pas les valeurs attendues de Périgée.
 
+Les scénarios v2 couvrent aussi la sélection Hubble, le départ à 500/500/0, le maintien des règles d’une partie v1, la construction en déficit, le réglage de la production et les vues séparées de développement.
+
 La validation initiale sous Windows a aussi vérifié l’ouverture depuis `START.bat`, la copie SQLite pendant une partie, l’arrêt, la restauration dans une base de test et la reprise d’un chantier avec ses coûts et réserves.

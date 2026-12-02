@@ -1,32 +1,46 @@
 import { createRoot } from "react-dom/client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { Action, Asset, Colony, Offer, Snapshot, WorldSummary } from "../../packages/shared/index.js";
+import type { Action, Asset, BuildingEffect, Colony, Offer, Snapshot, WorldSummary } from "../../packages/shared/index.js";
+import { serverFactors, universePresets, type PresetId } from "../../packages/game-data/universe-presets.js";
 import "./style.css";
 
 const number = new Intl.NumberFormat("fr-FR");
 const qty = (value: string | bigint) => number.format(BigInt(value));
 const coords = (colony: Colony) => `${colony.galaxy} : ${colony.system} : ${colony.position}`;
-const names = ["Alliage", "Silice", "Volatils"];
-const glyphs = ["◆", "◇", "◉"];
+const resources = ["alloy", "silica", "volatiles"] as const;
+const resourceNames = {alloy: "Alliage", silica: "Silice", volatiles: "Volatils", energy: "Énergie"};
 const groups = {production: "Extraction", energy: "Énergie", storage: "Logistique", facility: "Installations"};
 const modifiers = {
-  global_speed: "Vitesse générale", economy_speed: "Vitesse économique", construction_speed: "Construction",
+  global_speed: "Vitesse générale", construction_speed: "Coefficient de construction",
   production_alloy: "Production d’alliage", production_silica: "Production de silice",
   production_volatiles: "Production de volatils", power_output: "Production d’énergie",
   power_demand: "Consommation d’énergie", building_cost: "Coût des bâtiments", storage: "Capacité de stockage",
 };
-const dimensions = [["galaxies", "Galaxies", 8, 1, 99], ["systems", "Systèmes par galaxie", 240, 1, 9999],
-  ["positions", "Positions par système", 12, 1, 99], ["extra_fields", "Parcelles supplémentaires", 0, 0, 500],
+const dimensions = [["galaxies", "Galaxies", 9, 1, 99], ["systems", "Systèmes par galaxie", 499, 1, 9999],
+  ["positions", "Positions par système", 15, 1, 99], ["extra_fields", "Parcelles supplémentaires", 0, 0, 500],
   ["offline_limit_hours", "Plafond hors ligne (h)", "", 1, 8760]] as const;
 const links = [
-  ["overview", "◈", "Vue orbitale"], ["industry", "▥", "Industrie"], ["journal", "≋", "Journal"],
+  ["overview", "◈", "Vue orbitale"], ["industry", "▥", "Ressources"], ["facilities", "⌂", "Installations"],
+  ["production", "≡", "Rendements"], ["journal", "≋", "Journal"],
   ["admin", "⌁", "Console"], ["setup", "+", "Nouvel univers"],
 ] as const;
 type Send = (action: Action, data: Record<string, unknown>) => void;
+const serverFactorKeys = Object.keys(serverFactors) as (keyof typeof serverFactors)[];
+
+function Multipliers({values}: {values: Record<keyof typeof serverFactors, string>}) {
+  return <dl className="telemetry">{serverFactorKeys.map(key => <div key={key}>
+    <dt>{serverFactors[key]}</dt><dd>×{values[key].replace(".", ",")}</dd></div>)}</dl>;
+}
 
 function rationalFloor(value: string) {
   const [numerator, denominator = "1"] = value.split("/");
   return BigInt(numerator) / BigInt(denominator);
+}
+
+function energyShortfall(value: string) {
+  const [numerator, denominator = 1n] = value.split("/").map(BigInt);
+  const tenths = (numerator * 10n + denominator - 1n) / denominator;
+  return `−${qty(tenths / 10n)}${tenths % 10n ? `,${tenths % 10n}` : ""}`;
 }
 
 function duration(ms: number | null) {
@@ -52,23 +66,30 @@ function Picture({art, id, type = "thumbnail"}: {art: Asset[]; id: string; type?
     onError={event => {event.currentTarget.hidden = true;}} />;
 }
 
+function ResourceIcon({resource}: {resource: BuildingEffect["resource"]}) {
+  return <span className={`resource-icon ${resource}`} aria-hidden="true" />;
+}
+
 function Resources({colony}: {colony?: Colony}) {
   return <header className="resources" aria-label="Réserves de la colonie">
     {colony ? <>
-      {colony.stocks.map((stock, index) => <div className="reserve" key={names[index]}>
-        <span className={`resource-icon r${index}`} aria-hidden="true">{glyphs[index]}</span>
-        <div><small>{names[index]}</small><strong>{qty(stock)}</strong></div>
-        <span className="income" title="Production théorique par heure">+{qty(colony.hourly[index])}/h</span>
+      {resources.map((resource, index) => <div className="reserve" key={resource}>
+        <ResourceIcon resource={resource} />
+        <div><small>{resourceNames[resource]}</small><strong>{qty(colony.stocks[index])}</strong></div>
+        {colony.hourly[index] !== "0" &&
+          <span className="income" title="Production effective par heure">+{qty(colony.hourly[index])}/h</span>}
       </div>)}
-      <div className="reserve"><span className="resource-icon power" aria-hidden="true">ϟ</span>
+      <div className="reserve"><ResourceIcon resource="energy" />
         <div><small>Énergie</small><strong>{qty(rationalFloor(colony.power.generated))}
           <small> / {qty(rationalFloor(colony.power.demand))}</small></strong></div>
-        <span className="income">{colony.power.efficiency} %</span></div>
+        {colony.power.demand !== "0" && <span className="income">{colony.power.efficiency} %</span>}</div>
     </> : <div className="header-title">Commandement orbital</div>}
   </header>;
 }
 
-function Queue({snapshot, send, sampled}: {snapshot: Snapshot; send: Send; sampled: number}) {
+function Queue({snapshot, send, sampled, showResourceLink = false}: {
+  snapshot: Snapshot; send: Send; sampled: number; showResourceLink?: boolean;
+}) {
   const [now, setNow] = useState(() => performance.now());
   const colony = snapshot.colonies[0];
   const event = colony.construction;
@@ -84,7 +105,8 @@ function Queue({snapshot, send, sampled}: {snapshot: Snapshot; send: Send; sampl
     <div className="queue-body"><div><strong>{building?.name}</strong><small>Niveau {event.payload.level} en construction</small></div>
       <time className="countdown">{duration(event.due_ms - world.simulated_ms - elapsed)}</time>
       <button className="quiet" onClick={() => send("cancel", {colony: colony.id, event: event.id})}>Annuler</button></div> :
-    <div className="queue-body idle"><span>Créneau libre</span><a href="#industry">Ouvrir l’industrie ↗</a></div>}
+    <div className="queue-body idle"><span>Créneau libre</span>
+      {showResourceLink && <a href="#industry">Ouvrir les ressources ↗</a>}</div>}
   </section>;
 }
 
@@ -98,43 +120,95 @@ function Overview({snapshot, art, sampled, send}: {snapshot: Snapshot; art: Asse
         <dl className="telemetry"><div><dt>Température</dt><dd>{colony.temperature} °C</dd></div>
           <div><dt>Diamètre</dt><dd>{number.format(colony.diameter)} km</dd></div>
           <div><dt>Parcelles</dt><dd>{fields} / {colony.fields}</dd></div></dl></div></section>
-    <Queue snapshot={snapshot} sampled={sampled} send={send} />
+    <Queue snapshot={snapshot} sampled={sampled} send={send} showResourceLink />
     <section className="panel"><h2>Production et stockage</h2>
       <table><thead><tr><th>Ressource</th><th>Réserve</th><th>Capacité</th><th>Production / h</th></tr></thead>
-        <tbody>{names.map((name, index) => <tr key={name}><th scope="row">{name}</th>
+        <tbody>{resources.map((resource, index) => <tr key={resource}><th scope="row">
+          <span className="resource-label"><ResourceIcon resource={resource} />{resourceNames[resource]}</span>
+        </th>
           <td>{qty(colony.stocks[index])}</td><td>{qty(colony.capacity[index])}</td>
           <td>+{qty(colony.hourly[index])}</td></tr>)}</tbody></table></section>
+    <section className="panel inset"><h2>Multiplicateurs d’univers</h2>
+      <Multipliers values={snapshot.universe.settings} />
+      {snapshot.universe.rule_version === 1 && <p className="detail">Règles v1 · l’économie accélère uniquement la production.</p>}
+      <p className="detail">Les coefficients de recherche, de flotte et de carburant sont enregistrés pour les systèmes à venir.</p>
+    </section>
   </>;
+}
+
+function ProductionControl({colony, building, saved, send}: {colony: number; building: Offer; saved: number; send: Send}) {
+  const [percent, setPercent] = useState(saved);
+  return <form className="utilization" onSubmit={event => {
+    event.preventDefault();
+    send("production", {colony, building: building.id, percent});
+  }}>
+    <label htmlFor={`rate-${building.id}`}>Rendement <output htmlFor={`rate-${building.id}`}>{percent} %</output></label>
+    <input id={`rate-${building.id}`} type="range" min="0" max="100" step="1" value={percent}
+      onChange={event => setPercent(event.currentTarget.valueAsNumber)} />
+    <button className="quiet" disabled={saved === percent}>Appliquer</button>
+  </form>;
 }
 
 function BuildingCard({colony, building, art, send}: {colony: Colony; building: Offer; art: Asset[]; send: Send}) {
   const level = colony.levels[building.id] ?? 0;
-  const setProduction = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    send("production", {colony: colony.id, building: building.id,
-      percent: Number(new FormData(event.currentTarget).get("percent"))});
-  };
+  const saved = colony.percentages[building.id] ?? 100;
   return <article className={`card ${building.kind}`}>
     <div className="card-art" aria-hidden="true"><Picture art={art} id={building.id} /><span>{groups[building.kind]}</span></div>
     <div className="card-body"><div className="card-title"><h2>{building.name}</h2><span>Niv. {level}</span></div>
       <p>{building.description}</p>
-      <dl className="costs">{names.map((name, index) => <div key={name}><dt>{name}</dt><dd>{qty(building.cost[index])}</dd></div>)}</dl>
+      <ul className="costs" aria-label="Coût de construction">{resources.map((resource, index) => building.cost[index] !== "0" &&
+        <li key={resource} title={resourceNames[resource]}><ResourceIcon resource={resource} />
+          <span className="sr-only">{resourceNames[resource]} </span><strong>{qty(building.cost[index])}</strong></li>)}</ul>
       <p className="detail">{duration(building.duration_ms)} · Niveau {building.next_level}</p>
       {Object.keys(building.requires).length > 0 && <p className="detail">Requiert {Object.entries(building.requires)
         .map(([id, minimum]) => `${colony.buildings.find(item => item.id === id)?.name} niv. ${minimum}`).join(", ")}</p>}
-      <details><summary>Effet sur la production</summary><ul>{names.map((name, index) => {
-        const difference = BigInt(building.hourly_after[index]) - BigInt(colony.hourly[index]);
-        return <li key={name}>{name} <strong>{qty(colony.hourly[index])} → {qty(building.hourly_after[index])} / h</strong>
-          {" "}({difference >= 0n ? "+" : ""}{qty(difference)})</li>;
-      })}</ul></details>
-      {building.can_set_output && level > 0 && <form className="utilization" onSubmit={setProduction}>
-        <label>Rendement <input name="percent" type="number" min="0" max="100" required
-          key={colony.percentages[building.id] ?? 100} defaultValue={colony.percentages[building.id] ?? 100} /> %</label>
-        <button className="quiet">Appliquer</button></form>}
+      {building.effects.length > 0 && <ul className="gains" aria-label="Gains au prochain niveau">
+        {building.effects.map(({resource, amount, kind}) => {
+          const label = `${resourceNames[resource]}${kind === "storage" ? " · stockage" : ""}`;
+          return <li key={`${kind}-${resource}`} title={label}><ResourceIcon resource={resource} />
+            <span className="sr-only">{label} </span><strong>+{qty(amount)}</strong>{kind === "production" && <small>/h</small>}</li>;
+        })}
+      </ul>}
+      {building.energy_deficit && <p className="power-hint">
+        <span className="warning-icon" aria-hidden="true">!</span>
+        <span>Énergie après travaux <strong>{energyShortfall(building.energy_deficit)}</strong></span>
+      </p>}
+      {building.can_set_output && level > 0 && <ProductionControl key={saved}
+        colony={colony.id} building={building} saved={saved} send={send} />}
       <button disabled={Boolean(building.reason)} aria-label={`Construire ${building.name} niveau ${building.next_level}`}
         onClick={() => send("build", {colony: colony.id, building: building.id, level: building.next_level})}>Construire</button>
       {building.reason && <p className="detail">{building.reason}</p>}
     </div></article>;
+}
+
+function ConstructionView({snapshot, art, sampled, send, facilities}: {
+  snapshot: Snapshot; art: Asset[]; sampled: number; send: Send; facilities: boolean;
+}) {
+  const colony = snapshot.colonies[0];
+  const visible = colony.buildings.filter(building => (building.kind === "facility") === facilities);
+  return <><h1>{facilities ? "Installations" : "Ressources"}</h1>
+    <Queue snapshot={snapshot} sampled={sampled} send={send} />
+    <div className="building-grid">{visible.map(building => <BuildingCard
+      key={`${colony.id}/${building.id}`} colony={colony} building={building} art={art} send={send} />)}</div>
+  </>;
+}
+
+function ProductionView({colony, send}: {colony: Colony; send: Send}) {
+  const adjustable = colony.buildings.filter(building => building.can_set_output && colony.levels[building.id] > 0);
+  return <><h1>Rendements</h1>
+    <section className="panel inset"><h2>Bilan énergétique</h2>
+      <dl className="telemetry"><div><dt>Production</dt><dd>{qty(rationalFloor(colony.power.generated))}</dd></div>
+        <div><dt>Consommation</dt><dd>{qty(rationalFloor(colony.power.demand))}</dd></div>
+        <div><dt>Rendement disponible</dt><dd>{colony.power.efficiency} %</dd></div></dl></section>
+    {adjustable.length ? <div className="building-grid">{adjustable.map(building => {
+      const saved = colony.percentages[building.id] ?? 100;
+      return <section className="panel inset" key={`${colony.id}/${building.id}`}>
+        <h2>{building.name}</h2><ProductionControl key={saved}
+          colony={colony.id} building={building} saved={saved} send={send} /></section>;
+    })}</div> : <section className="panel inset">
+      <p>Aucun bâtiment réglable. <a href="#industry">Construire dans Ressources ↗</a></p>
+    </section>}
+  </>;
 }
 
 function Journal({colony}: {colony: Colony}) {
@@ -148,18 +222,20 @@ function Journal({colony}: {colony: Colony}) {
 function Setup({art, submit, showError, busy}: {art: Asset[]; submit: (data: Record<string, unknown>) => void;
   showError: (message: string) => void; busy: boolean}) {
   const [custom, setCustom] = useState(false);
+  const [preset, setPreset] = useState<PresetId>("classic");
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const settings: Record<string, unknown> = {admin: data.has("admin")};
     if (custom) {
-      for (const key of Object.keys(modifiers)) settings[key] = String(data.get(key)).replace(",", ".");
+      for (const key of [...serverFactorKeys, ...Object.keys(modifiers)]) settings[key] = String(data.get(key)).replace(",", ".");
       for (const [key] of dimensions) if (data.get(key) !== "") settings[key] = Number(data.get(key));
       settings.offline = data.has("offline");
       try { settings.overrides = JSON.parse(String(data.get("overrides") || "{}")); }
       catch { showError("Les surcharges doivent être un objet JSON valide."); return; }
     }
-    submit({name: data.get("name"), seed: data.get("seed"), mode: data.get("mode"), settings});
+    submit({name: data.get("name"), seed: data.get("seed"), mode: data.get("mode"),
+      ...(custom ? {} : {preset}), settings});
   }
   return <>
     <section className="hero setup-hero"><div className="planet" aria-hidden="true"><Picture art={art} id="aster" type="optimized" /></div>
@@ -173,7 +249,17 @@ function Setup({art, submit, showError, busy}: {art: Asset[]; submit: (data: Rec
           <option value="standard">Standard</option><option value="custom">Personnalisé</option></select></label>
         <label className="toggle"><input name="admin" type="checkbox" defaultChecked /> Activer la console</label>
       </div>
-      <fieldset hidden={!custom} disabled={!custom}><legend>Coefficients et dimensions</legend><div className="form-grid">
+      {!custom && <fieldset><legend>Multiplicateurs d’univers</legend>
+        <div className="form-grid"><label>Préréglage <select value={preset} onChange={event => setPreset(event.target.value as PresetId)}>
+          {Object.entries(universePresets).map(([id, profile]) => <option value={id} key={id}>{profile.label}</option>)}
+        </select></label></div>
+        <Multipliers values={universePresets[preset].factors} />
+      </fieldset>}
+      <fieldset hidden={!custom} disabled={!custom}><legend>Multiplicateurs d’univers</legend><div className="form-grid">
+        {serverFactorKeys.map(key =>
+          <label key={key}>{serverFactors[key]} <input name={key} defaultValue="1" inputMode="decimal" required /></label>)}
+      </div></fieldset>
+      <fieldset hidden={!custom} disabled={!custom}><legend>Options locales</legend><div className="form-grid">
         {Object.entries(modifiers).map(([key, title]) =>
           <label key={key}>{title} <input name={key} defaultValue="1" inputMode="decimal" required /></label>)}
         {dimensions.map(([key, label, value, low, high]) =>
@@ -334,9 +420,8 @@ function App() {
           page === "overview" ? <Overview snapshot={state} art={art} sampled={sampled} send={send} /> :
           page === "journal" ? <Journal colony={colony} /> :
           page === "admin" ? <Admin snapshot={state} send={send} /> :
-          <><h1>Industrie</h1><Queue snapshot={state} sampled={sampled} send={send} />
-            <div className="building-grid">{colony.buildings.map(building => <BuildingCard
-              key={`${colony.id}/${building.id}`} colony={colony} building={building} art={art} send={send} />)}</div></>}
+          page === "production" ? <ProductionView colony={colony} send={send} /> :
+          <ConstructionView snapshot={state} sampled={sampled} art={art} send={send} facilities={page === "facilities"} />}
       </main>
     </div>
   </div>;

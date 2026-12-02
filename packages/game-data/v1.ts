@@ -2,6 +2,8 @@ import type { Registry } from "./index.js";
 
 const v1: Registry = {
   "version": 1,
+  "constructionUsesEconomySpeed": false,
+  "homeDiameter": 12800,
   "resources": [
     "alloy",
     "silica",
@@ -29,6 +31,11 @@ const v1: Registry = {
     "global_speed": "1",
     "economy_speed": "1",
     "construction_speed": "1",
+    "research_speed": "1",
+    "fleet_peaceful_speed": "1",
+    "fleet_war_speed": "1",
+    "fleet_holding_speed": "1",
+    "fleet_fuel": "1",
     "production_alloy": "1",
     "production_silica": "1",
     "production_volatiles": "1",

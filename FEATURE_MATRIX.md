@@ -9,12 +9,14 @@
 | Persistance | Drizzle/SQLite, versions de règles, migrations, instantanés et restauration | Testée |
 | Horloge | Pause, reprise, avance, accélération ×1000, rattrapage hors ligne, événements simultanés, rollback, résolution unique | Testée |
 | Parties | Création standard ou personnalisée, graines, coordonnées, tailles, climat, parcelles, sélection et sauvegarde des réglages | Vérifiée |
-| Multiplicateurs | Général, économie, construction, énergie, coûts, capacité, ressources et surcharges | Testée |
-| Paramètres futurs | Vitesse de recherche, formes de vie, production de nourriture, population, ateliers, flottes et catégories, fret, carburant, expéditions, événements, bots, bonus spéciaux | À implémenter |
+| Multiplicateurs | Préréglages Classique ×1 et Hubble FR, économie liée à la production et aux chantiers en v2, options locales indépendantes | Vérifiée |
+| Multiplicateurs | Recherche, trois catégories de flotte et carburant, valeurs configurables et sauvegardées | Vérifiée |
+| Paramètres futurs | Application des vitesses de recherche et de flotte, carburant, formes de vie, nourriture, population, fret, expéditions, événements, bots et bonus | À implémenter |
 | Paramètres futurs | Ressources et technologies initiales, circularité, protections, pillage, débris, réparation, lunes, colonisation, activation des systèmes | À implémenter |
 | Vue de commandement | Ressources, rendement énergétique, planète, coordonnées et télémétrie, file de chantier, historique et comptes à rebours | Vérifiée |
 | Vue de commandement | Sélection multi-planètes et lunes, mouvements et alertes de flotte, files de recherches et d’unités | À implémenter |
-| Économie | Production de base, industrie, rendement, position, température, modulation et plafonds de stockage | Testée |
+| Économie | Production de base, industrie, rendement par bâtiment, position, température, modulation et plafonds de stockage | Testée |
+| Interface de développement | Vues Ressources, Installations et Rendements, chantier commun, icônes de ressources, gains utiles, avertissement énergétique | Vérifiée |
 | Économie avancée | Génération orbitale, fusion et consommation de combustible, extraction auxiliaire, commerce, bonus d’empire | À implémenter |
 | Bâtiments | Six installations originales, prérequis, occupations, coûts par ressource, temps, file, annulation et remboursement | Vérifiée |
 | Bâtiments | Démolition, files multiples, installations scientifiques et militaires, extension de surface, structures lunaires | À implémenter |

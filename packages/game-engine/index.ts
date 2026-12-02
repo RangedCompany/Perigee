@@ -5,7 +5,7 @@ import { colonies, events, universes } from "../database/schema.js";
 import { accrue, constructionCost, constructionTime, economy, HOUR } from "../formulas/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import { currentRules, registry, settingsFor, type Registry } from "../game-data/index.js";
-import { GameError, integer, MAX_MS, record, type Action, type Building, type Colony, type Offer,
+import { GameError, integer, MAX_MS, record, type Action, type Building, type BuildingEffect, type Colony, type Offer,
   type Snapshot } from "../shared/index.js";
 
 type World = typeof universes.$inferSelect;
@@ -43,14 +43,14 @@ export class Game {
     const name = trimmed(data.name, 60, "Le nom");
     const mode = data.mode ?? "standard";
     if (mode !== "standard" && mode !== "custom") throw new GameError("Profil inconnu.");
-    const settings = settingsFor(mode, data.settings === undefined ? {} : data.settings);
+    const settings = settingsFor(mode, data.settings === undefined ? {} : data.settings, data.preset);
     const digest = createHash("sha256").update(seed).digest();
     const galaxy = digest.readUInt16BE(0) % settings.galaxies + 1;
     const system = digest.readUInt16BE(2) % settings.systems + 1;
     const position = digest.readUInt16BE(4) % settings.positions + 1;
     const temperature = 105 - Math.floor(210 * (position - 1) / Math.max(1, settings.positions - 1)) + digest[6] % 19 - 9;
-    const diameter = 9500 + digest.readUInt16BE(7) % 5501;
-    const fields = currentRules.base_fields + settings.extra_fields + digest[9] % 31;
+    const diameter = currentRules.homeDiameter;
+    const fields = currentRules.base_fields + settings.extra_fields;
     const db = this.database.db;
     return db.transaction(() => {
       const inserted = db.insert(universes).values({name, seed, mode, settings, rule_version: currentRules.version,
@@ -107,6 +107,7 @@ export class Game {
       const world = db.select().from(universes).where(eq(universes.id, id)).get();
       if (!world) throw new GameError("Univers introuvable.");
       const rules = registry(world.rule_version);
+      world.settings = {...rules.settings, ...world.settings};
       const wall = Math.max(this.clock(), world.wall_ms);
       const offline = world.settings.offline ? Math.min(Math.max(0, this.boot - world.wall_ms),
         (world.settings.offline_limit_hours ?? Infinity) * HOUR) : 0;
@@ -209,7 +210,7 @@ export class Game {
   private offer(world: World, colony: ColonyRow, rules: Registry, building: Building, pending?: EventRow) {
     const level = (colony.levels[building.id] ?? 0) + 1;
     const cost = constructionCost(building, level, world.settings);
-    const duration = constructionTime(building, level, colony.levels.fabricator ?? 0, world.settings);
+    const duration = constructionTime(rules, building, level, colony.levels.fabricator ?? 0, world.settings);
     const outOfRange = duration > BigInt(MAX_MS - world.simulated_ms);
     let reason: string | null = null;
     if (pending) reason = "Un chantier occupe déjà le créneau.";
@@ -230,13 +231,25 @@ export class Game {
     const history = this.database.db.select().from(events)
       .where(and(eq(events.colony_id, colony.id), ne(events.status, "pending")))
       .orderBy(desc(events.resolved_ms), desc(events.id)).limit(10).all();
-    const {hourly, capacity, generated, demand, efficiency} = economy(
+    const {hourly, nominal, capacity, generated, demand, efficiency} = economy(
       rules, world.settings, colony, colony.levels, colony.percentages);
     const buildings: Offer[] = rules.buildings.map(entry => {
       const levels = {...colony.levels, [entry.id]: (colony.levels[entry.id] ?? 0) + 1};
       const after = economy(rules, world.settings, colony, levels, colony.percentages);
+      const effects: BuildingEffect[] = [];
+      const addEffect = (kind: BuildingEffect["kind"], resource: BuildingEffect["resource"], amount: bigint) => {
+        if (amount > 0n) effects.push({kind, resource, amount: String(amount)});
+      };
+      rules.resources.forEach((resource, index) => {
+        addEffect("production", resource, after.nominal[index].floor() - nominal[index].floor());
+        addEffect("storage", resource, after.capacity[index] - capacity[index]);
+      });
+      addEffect("power", "energy", after.generated.floor() - generated.floor());
+      const gap = after.demand.subtract(after.generated);
+      const oldGap = demand.subtract(generated);
       return {...entry, ...this.offer(world, colony, rules, entry, pending),
         hourly_after: after.hourly.map(value => String(value.floor())),
+        effects, energy_deficit: gap.numerator > 0n && oldGap.lessThan(gap) ? String(gap) : null,
         can_set_output: Boolean(entry.power || entry.output.some(Boolean))};
     });
     const {universe_id: _, last_ms: _clock, ...details} = colony;

@@ -1,5 +1,12 @@
 # Historique
 
+## Règles v2
+
+- Préréglages Classique ×1 et Hubble FR. L’économie accélère la production et les chantiers des nouveaux univers.
+- Départ standard à 500 alliages, 500 silices, zéro volatil et 163 parcelles avant bonus.
+- Vues Ressources, Installations et Rendements, pictogrammes de ressources, gains utiles et avertissements de déficit énergétique.
+- Les univers v1 conservent leurs règles et leurs échéances.
+
 ## 0.1.0 · 2 décembre 2026
 
 - Premier parcours jouable avec Aster, six bâtiments, un chantier et un journal.

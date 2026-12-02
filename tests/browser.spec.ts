@@ -17,15 +17,27 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await page.getByRole("button", {name: "Appliquer"}).click();
   await expect(page.getByText("En pause", {exact: false})).toBeVisible();
 
-  await page.getByRole("link", {name: "Industrie", exact: true}).click();
+  await page.getByRole("link", {name: "Ressources", exact: true}).click();
   const first = page.getByRole("button", {name: "Construire Fonderie orbitale niveau 1"});
+  const foundry = page.getByRole("article").filter({has: page.getByRole("heading", {name: "Fonderie orbitale"})});
+  const gains = foundry.getByRole("list", {name: "Gains au prochain niveau"});
+  await expect(gains.getByRole("listitem")).toHaveCount(1);
+  await expect(gains.getByText("+48", {exact: true})).toBeVisible();
+  await expect(gains.locator(".resource-icon.alloy")).toBeVisible();
+  await expect(foundry.getByText("Énergie après travaux")).toContainText("−9");
+  await expect(page.getByRole("heading", {name: "Atelier de fabrication"})).toHaveCount(0);
+  await page.screenshot({path: testInfo.outputPath("ressources.png")});
+  await page.getByRole("link", {name: "Installations", exact: true}).click();
+  await expect(page.getByRole("heading", {name: "Atelier de fabrication"})).toBeVisible();
+  await expect(page.getByRole("heading", {name: "Fonderie orbitale"})).toHaveCount(0);
+  await page.getByRole("link", {name: "Ressources", exact: true}).click();
   const reserves = page.getByRole("banner", {name: "Réserves de la colonie"});
-  await expect(reserves.getByText("440", {exact: true})).toBeVisible();
+  await expect(reserves.getByText("500", {exact: true})).toHaveCount(2);
   await first.click();
   await expect(page.getByText("Niveau 1 en construction")).toBeVisible();
-  await expect(reserves.getByText("345", {exact: true})).toBeVisible();
+  await expect(reserves.getByText("405", {exact: true})).toBeVisible();
   await page.getByRole("button", {name: "Annuler"}).click();
-  await expect(reserves.getByText("440", {exact: true})).toBeVisible();
+  await expect(reserves.getByText("500", {exact: true})).toHaveCount(2);
   await first.click();
   await expect(page.getByText("Niveau 1 en construction")).toBeVisible();
 
@@ -38,6 +50,14 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await expect(page.getByText(/Annulé · T\+/)).toBeVisible();
   await page.reload();
   await expect(page.getByText(/Terminé · T\+/)).toBeVisible();
+  await page.getByRole("link", {name: "Rendements", exact: true}).click();
+  const slider = page.getByRole("slider");
+  await slider.focus();
+  await slider.press("Home");
+  await page.getByRole("button", {name: "Appliquer"}).click();
+  await page.getByRole("link", {name: "Ressources", exact: true}).click();
+  await expect(foundry.getByText("0 %", {exact: true})).toBeVisible();
+  await expect(foundry.getByText("Énergie après travaux")).toHaveCount(0);
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
 });
@@ -56,7 +76,7 @@ test("configuration personnalisée, arrêt automatique du chantier et WebSocket"
   await expect(page.getByRole("heading", {name: "Aster", exact: true})).toBeVisible();
   await expect(page.getByRole("link", {name: "Console"})).toHaveCount(0);
   const id = Number(await page.getByLabel("Univers", {exact: true}).inputValue());
-  await page.getByRole("link", {name: "Industrie", exact: true}).click();
+  await page.getByRole("link", {name: "Ressources", exact: true}).click();
   await page.getByRole("button", {name: "Construire Fonderie orbitale niveau 1"}).click();
   await expect(page.getByText("Niveau 1 en construction")).toBeVisible();
   await expect(page.getByRole("button", {name: "Construire Fonderie orbitale niveau 2"})).toBeVisible({timeout: 4800});
@@ -74,5 +94,17 @@ test("deux ordres concurrents ne débitent qu’un seul chantier", async ({reque
   const responses = await Promise.all([request.post(`${url}/build`, {data}), request.post(`${url}/build`, {data})]);
   expect(responses.map(response => response.status()).sort()).toEqual([200, 400]);
   const snapshot = await (await request.get(url)).json();
-  expect(snapshot.colonies[0].stocks).toEqual(["345", "210", "90"]);
+  expect(snapshot.colonies[0].stocks).toEqual(["405", "470", "0"]);
+});
+
+test("choix de Hubble et multiplicateurs affichés dans la partie", async ({page}) => {
+  await page.goto("/#setup");
+  await page.getByLabel("Nom", {exact: true}).fill("Mon univers Hubble");
+  await page.getByLabel("Préréglage").selectOption("hubble");
+  await expect(page.getByText("×20", {exact: true})).toBeVisible();
+  await page.getByRole("button", {name: "Créer l’univers"}).click();
+  await expect(page.getByRole("heading", {name: "Aster", exact: true})).toBeVisible();
+  await expect(page.getByText("0 / 233", {exact: true})).toBeVisible();
+  await expect(page.getByText("×0,5", {exact: true})).toBeVisible();
+  await expect(page.getByText("×5", {exact: true})).toHaveCount(3);
 });

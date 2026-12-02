@@ -1,16 +1,30 @@
 import { GameError, factorKeys, integer, record, type Building, type Settings } from "../shared/index.js";
 import { Fraction } from "../formulas/fraction.js";
+import { universePresets, type PresetId } from "./universe-presets.js";
 import v1 from "./v1.js";
 
 export interface Registry {
   version: number; resources: ["alloy", "silica", "volatiles"];
+  constructionUsesEconomySpeed: boolean;
   starting_stock: [number, number, number]; base_hourly: [number, number, number];
   base_capacity: [number, number, number]; base_power: number; max_level: number; base_fields: number;
+  homeDiameter: number;
   settings: Settings; buildings: Building[];
 }
 
-export const currentRules: Registry = v1;
-const registries = new Map<number, Registry>([[v1.version, v1]]);
+export const currentRules: Registry = {
+  ...v1,
+  version: 2,
+  constructionUsesEconomySpeed: true,
+  starting_stock: [500, 500, 0],
+  base_hourly: [30, 15, 0],
+  base_capacity: [10_000, 10_000, 10_000],
+  base_power: 0,
+  base_fields: 163,
+  settings: {...v1.settings, galaxies: 9, systems: 499, positions: 15},
+  buildings: v1.buildings.map(entry => entry.id === "cryopump" ? {...entry, cost: [110, 55, 0], requires: {}} : entry),
+};
+const registries = new Map<number, Registry>([[v1.version, v1], [currentRules.version, currentRules]]);
 export function registry(version: number) {
   const rules = registries.get(version);
   if (!rules) throw new GameError(`Version de règles inconnue ${version}.`);
@@ -30,11 +44,18 @@ function factor(value: unknown, label: string) {
   return String(value);
 }
 
-export function settingsFor(mode: string, value: unknown): Settings {
+export function settingsFor(mode: string, value: unknown, preset?: unknown): Settings {
   const input = record(value);
   const settings = structuredClone(currentRules.settings);
   if (mode === "standard" && Object.keys(input).some(key => key !== "admin")) {
-    throw new GameError("Le profil standard fixe les coefficients de simulation.");
+    throw new GameError("Le préréglage standard fixe les coefficients de simulation.");
+  }
+  if (preset !== undefined) {
+    if (mode !== "standard" || typeof preset !== "string" || !Object.hasOwn(universePresets, preset)) {
+      throw new GameError("Préréglage d’univers inconnu ou incompatible avec le profil.");
+    }
+    const profile = universePresets[preset as PresetId];
+    Object.assign(settings, profile.factors, {extra_fields: profile.extraFields});
   }
   for (const key of Object.keys(input)) {
     if (!Object.hasOwn(settings, key)) throw new GameError(`Paramètre inconnu ${key}.`);
