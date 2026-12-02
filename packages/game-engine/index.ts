@@ -1,16 +1,19 @@
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { openDatabase } from "../database/index.js";
-import { colonies, events, universes } from "../database/schema.js";
-import { accrue, constructionCost, constructionTime, economy, HOUR } from "../formulas/index.js";
+import { colonies, constructionQueue, events, universes } from "../database/schema.js";
+import { accrue, economy, HOUR } from "../formulas/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import { currentRules, registry, settingsFor, type Registry } from "../game-data/index.js";
-import { GameError, integer, MAX_MS, record, type Action, type Building, type BuildingEffect, type Colony, type Offer,
+import { CONSTRUCTION_LIMIT, GameError, integer, MAX_MS, record, type Action, type BuildingEffect, type Colony, type Offer,
   type Snapshot } from "../shared/index.js";
+import { funding, projectJob, quote, type Cursor } from "./construction.js";
 
 type World = typeof universes.$inferSelect;
 type EventRow = typeof events.$inferSelect;
 type ColonyRow = Omit<typeof colonies.$inferSelect, "stocks"> & { stocks: Fraction[] };
+const schedule = sql`(SELECT universe_id, due_ms FROM event WHERE status = 'pending'
+  UNION ALL SELECT universe_id, construction_wake_ms FROM colony WHERE construction_wake_ms IS NOT NULL)`;
 
 function trimmed(value: unknown, length: number, label: string) {
   if (typeof value !== "string" || !value.trim() || value.trim().length > length) {
@@ -35,6 +38,18 @@ export class Game {
   list() {
     return this.database.db.select({id: universes.id, name: universes.name,
       seed: universes.seed, mode: universes.mode}).from(universes).orderBy(universes.id).all();
+  }
+
+  galaxy(id: number, galaxy: number, system: number) {
+    const db = this.database.db;
+    const world = db.select().from(universes).where(eq(universes.id, id)).get();
+    if (!world) throw new GameError("Univers introuvable.");
+    integer(galaxy, 1, world.settings.galaxies, "Galaxie");
+    integer(system, 1, world.settings.systems, "Système");
+    const occupied = db.select({id: colonies.id, name: colonies.name, position: colonies.position}).from(colonies)
+      .where(and(eq(colonies.universe_id, id), eq(colonies.galaxy, galaxy), eq(colonies.system, system)))
+      .orderBy(colonies.position).all();
+    return {galaxy, system, positions: world.settings.positions, colonies: occupied};
   }
 
   create(value: unknown) {
@@ -78,11 +93,9 @@ export class Game {
   }
 
   nextWake() {
-    const earliest = this.database.db.select({
-      at: sql<bigint | null>`min(${universes.wall_ms} +
-        ((${events.due_ms} - ${universes.simulated_ms}) + ${universes.rate} - 1) / ${universes.rate})`,
-    }).from(events).innerJoin(universes, eq(universes.id, events.universe_id))
-      .where(and(eq(events.status, "pending"), eq(universes.paused, false))).get()?.at;
+    const earliest = this.database.db.get<{at: number | bigint | null}>(sql`SELECT
+      min(u.wall_ms + ((s.due_ms - u.simulated_ms) + u.rate - 1) / u.rate) AS at
+      FROM ${schedule} s JOIN universe u ON u.id = s.universe_id WHERE u.paused = 0`)?.at;
     if (earliest == null) return null;
     const remaining = BigInt(earliest) - BigInt(this.clock());
     return remaining > 2_147_483_647n ? 2_147_483_647 : Math.max(5, Number(remaining));
@@ -91,12 +104,11 @@ export class Game {
   settleDue() {
     const db = this.database.db;
     const now = this.clock();
-    const due = db.selectDistinct({id: universes.id}).from(events)
-      .innerJoin(universes, eq(universes.id, events.universe_id))
-      .where(and(eq(events.status, "pending"), eq(universes.paused, false),
-        sql`${events.due_ms} <= ${universes.simulated_ms} + max(0, ${now} - ${universes.wall_ms}) * ${universes.rate}`))
-      .all();
-    return due.filter(({id}) => this.progress(id, result => result.completed, undefined, {}, false)).map(({id}) => id);
+    const due = db.all<{id: number}>(sql`SELECT DISTINCT u.id FROM ${schedule} s
+      JOIN universe u ON u.id = s.universe_id WHERE u.paused = 0
+      AND s.due_ms <= u.simulated_ms + max(0, ${now} - u.wall_ms) * u.rate`);
+    return due.map(({id}) => Number(id))
+      .filter(id => this.progress(id, result => result.completed, undefined, {}, false));
   }
 
   private progress<T>(id: number, project: (result: {
@@ -122,14 +134,16 @@ export class Game {
         }
       }
       const eligible = and(eq(events.universe_id, id), eq(events.status, "pending"), lte(events.due_ms, target));
-      const pending = db.select().from(events).where(eligible).orderBy(asc(events.due_ms), asc(events.id)).all();
       const rows = new Map<number, ColonyRow>();
-      const relevant = includeAll ? eq(colonies.universe_id, id) :
-        inArray(colonies.id, db.select({id: events.colony_id}).from(events).where(eligible));
-      const records = pending.length || includeAll
-        ? db.select().from(colonies).where(relevant).orderBy(colonies.id).all() : [];
+      const relevant = and(eq(colonies.universe_id, id), includeAll ? undefined : or(
+        lte(colonies.construction_wake_ms, target),
+        inArray(colonies.id, db.select({id: events.colony_id}).from(events).where(eligible))));
+      const records = db.select().from(colonies).where(relevant).orderBy(colonies.id).all();
       for (const row of records) rows.set(row.id, {...row, stocks: row.stocks.map(Fraction.parse)});
-      this.advance(world, rows, rules, target, pending);
+      let completed = false;
+      for (const colony of rows.values()) {
+        if (this.advanceColony(world, colony, rules, target)) completed = true;
+      }
       world.wall_ms = wall;
       world.simulated_ms = target;
       if (action === "clock") {
@@ -137,38 +151,68 @@ export class Game {
         world.paused = data.paused;
         world.rate = integer(data.rate, 1, 1000, "Accélération");
       }
-      if (action === "build" || action === "cancel" || action === "production") {
+      if (action === "build" || action === "cancel" || action === "cancelQueued" || action === "production") {
         const colony = rows.get(integer(data.colony, 1, MAX_MS, "Colonie"));
         if (!colony) throw new GameError("Colonie introuvable.");
         this.colonyAction(world, colony, rules, action, data);
+        if (this.advanceColony(world, colony, rules, target)) completed = true;
       }
       const {wall_ms, simulated_ms, paused, rate} = world;
       db.update(universes).set({wall_ms, simulated_ms, paused, rate}).where(eq(universes.id, id)).run();
       for (const colony of rows.values()) {
         db.update(colonies).set({levels: colony.levels, stocks: colony.stocks.map(String),
-          percentages: colony.percentages, last_ms: colony.last_ms}).where(eq(colonies.id, colony.id)).run();
+          percentages: colony.percentages, last_ms: colony.last_ms,
+          construction_wake_ms: colony.construction_wake_ms}).where(eq(colonies.id, colony.id)).run();
       }
-      return {value: project({world, colonies: rows, rules, completed: pending.length > 0})};
+      return {value: project({world, colonies: rows, rules, completed})};
     }, {behavior: "immediate"}).value;
   }
 
-  private advance(world: World, rows: Map<number, ColonyRow>, rules: Registry, target: number, pending: EventRow[]) {
+  private advanceColony(world: World, colony: ColonyRow, rules: Registry, target: number) {
     const db = this.database.db;
-    function produce(colony: ColonyRow, until: number) {
+    function produce(until: number) {
       const elapsed = until - colony.last_ms;
       if (elapsed <= 0) return;
       const {hourly, capacity} = economy(rules, world.settings, colony, colony.levels, colony.percentages);
       colony.stocks = accrue(colony.stocks, hourly, capacity, elapsed);
       colony.last_ms = until;
     }
-    for (const event of pending) {
-      const colony = rows.get(event.colony_id);
-      if (!colony || event.kind !== "construction") throw new Error("Événement de simulation inconnu.");
-      produce(colony, event.due_ms);
-      colony.levels[event.payload.building] = event.payload.level;
-      db.update(events).set({status: "completed", resolved_ms: event.due_ms}).where(eq(events.id, event.id)).run();
+    let active = this.pending(colony.id);
+    let changed = false;
+    colony.construction_wake_ms = null;
+    for (;;) {
+      if (active) {
+        if (active.due_ms > target) break;
+        produce(active.due_ms);
+        colony.levels[active.payload.building] = active.payload.level;
+        db.update(events).set({status: "completed", resolved_ms: active.due_ms}).where(eq(events.id, active.id)).run();
+        changed = true;
+        active = undefined;
+      }
+      const head = this.queued(colony.id)[0];
+      if (!head) break;
+      const building = rules.buildings.find(entry => entry.id === head.building)!;
+      const cursor = {time: colony.last_ms, levels: colony.levels, stocks: colony.stocks};
+      const {cost, level, duration, reason} = quote(rules, world.settings, colony, cursor, building);
+      if (reason) break;
+      const {wait} = funding(rules, world.settings, colony, cursor, cost);
+      if (wait === null || BigInt(colony.last_ms) + wait + duration > BigInt(MAX_MS)) break;
+      const start = colony.last_ms + Number(wait);
+      if (start > target) {
+        colony.construction_wake_ms = start;
+        break;
+      }
+      produce(start);
+      colony.stocks = colony.stocks.map((stock, index) => stock.subtract(new Fraction(cost[index])));
+      active = db.insert(events).values({
+        universe_id: world.id, colony_id: colony.id, due_ms: start + Number(duration),
+        kind: "construction", payload: {building: building.id, level, cost: cost.map(String)},
+      }).returning().get();
+      db.delete(constructionQueue).where(eq(constructionQueue.id, head.id)).run();
+      changed = true;
     }
-    for (const colony of rows.values()) produce(colony, target);
+    produce(target);
+    return changed;
   }
 
   private pending(id: number) {
@@ -176,10 +220,37 @@ export class Game {
       eq(events.status, "pending"), eq(events.kind, "construction"))).get();
   }
 
-  private colonyAction(world: World, colony: ColonyRow, rules: Registry, action: "build" | "cancel" | "production",
+  private queued(id: number) {
+    return this.database.db.select().from(constructionQueue).where(eq(constructionQueue.colony_id, id))
+      .orderBy(constructionQueue.id).all();
+  }
+
+  private plan(world: World, colony: ColonyRow, rules: Registry, active?: EventRow) {
+    const cursor: Cursor = {time: world.simulated_ms, levels: {...colony.levels}, stocks: colony.stocks};
+    if (active) {
+      const {hourly, capacity} = economy(rules, world.settings, colony, cursor.levels, colony.percentages);
+      cursor.stocks = accrue(cursor.stocks, hourly, capacity, active.due_ms - world.simulated_ms);
+      cursor.time = active.due_ms;
+      cursor.levels[active.payload.building] = active.payload.level;
+    }
+    const queued = this.queued(colony.id).map(({id, building}) => ({
+      id, building, ...projectJob(rules, world.settings, colony, cursor, rules.buildings.find(entry => entry.id === building)!),
+    }));
+    return {cursor, queued};
+  }
+
+  private colonyAction(world: World, colony: ColonyRow, rules: Registry,
+    action: "build" | "cancel" | "cancelQueued" | "production",
     data: Record<string, unknown>) {
     const pending = this.pending(colony.id);
     const db = this.database.db;
+    if (action === "cancelQueued") {
+      const id = integer(data.event, 1, MAX_MS, "Chantier");
+      const result = db.delete(constructionQueue).where(and(eq(constructionQueue.id, id),
+        eq(constructionQueue.colony_id, colony.id))).run();
+      if (!result.changes) throw new GameError("Ce chantier n’est plus en attente.");
+      return;
+    }
     if (action === "cancel") {
       if (!pending || pending.id !== integer(data.event, 1, MAX_MS, "Chantier")) {
         throw new GameError("Ce chantier n’est plus disponible.");
@@ -197,64 +268,54 @@ export class Game {
       colony.percentages[building.id] = integer(data.percent, 0, 100, "Rendement");
       return;
     }
-    const offer = this.offer(world, colony, rules, building, pending);
-    if (data.level !== offer.next_level) throw new GameError("Le niveau a changé. Actualisez la fiche.");
-    if (offer.reason || offer.duration_ms === null) throw new GameError(offer.reason ?? "Échéance invalide.");
-    colony.stocks = colony.stocks.map((stock, index) => stock.subtract(Fraction.parse(offer.cost[index])));
-    db.insert(events).values({
-      universe_id: world.id, colony_id: colony.id, due_ms: world.simulated_ms + offer.duration_ms,
-      kind: "construction", payload: {building: building.id, level: offer.next_level, cost: offer.cost},
-    }).run();
-  }
-
-  private offer(world: World, colony: ColonyRow, rules: Registry, building: Building, pending?: EventRow) {
-    const level = (colony.levels[building.id] ?? 0) + 1;
-    const cost = constructionCost(building, level, world.settings);
-    const duration = constructionTime(rules, building, level, colony.levels.fabricator ?? 0, world.settings);
-    const outOfRange = duration > BigInt(MAX_MS - world.simulated_ms);
-    let reason: string | null = null;
-    if (pending) reason = "Un chantier occupe déjà le créneau.";
-    else if (level > rules.max_level) reason = "Niveau maximal atteint.";
-    else if (Object.values(colony.levels).reduce((sum, value) => sum + value, 0) >= colony.fields) {
-      reason = "La colonie est à court de parcelles.";
-    } else if (Object.entries(building.requires).some(([key, required]) => (colony.levels[key] ?? 0) < required)) {
-      reason = "Prérequis incomplets.";
-    } else if (outOfRange) reason = "L’échéance dépasse la plage de l’horloge.";
-    else if (cost.some((value, index) => colony.stocks[index].lessThan(new Fraction(value)))) {
-      reason = "Réserves insuffisantes.";
-    }
-    return {next_level: level, cost: cost.map(String), duration_ms: outOfRange ? null : Number(duration), reason};
+    const {cursor, queued} = this.plan(world, colony, rules, pending);
+    if (queued.length + Number(Boolean(pending)) >= CONSTRUCTION_LIMIT) throw new GameError("La file est pleine.");
+    const offer = quote(rules, world.settings, colony, cursor, building);
+    if (data.level !== offer.level) throw new GameError("Le niveau a changé. Actualisez la fiche.");
+    if (offer.reason) throw new GameError(offer.reason);
+    db.insert(constructionQueue).values({colony_id: colony.id, building: building.id}).run();
   }
 
   private colonyView(world: World, colony: ColonyRow, rules: Registry): Colony {
     const pending = this.pending(colony.id);
+    const {cursor, queued} = this.plan(world, colony, rules, pending);
     const history = this.database.db.select().from(events)
       .where(and(eq(events.colony_id, colony.id), ne(events.status, "pending")))
       .orderBy(desc(events.resolved_ms), desc(events.id)).limit(10).all();
-    const {hourly, nominal, capacity, generated, demand, efficiency} = economy(
+    const {hourly, capacity, generated, demand, efficiency} = economy(
       rules, world.settings, colony, colony.levels, colony.percentages);
+    const baseline = economy(rules, world.settings, colony, cursor.levels, colony.percentages);
     const buildings: Offer[] = rules.buildings.map(entry => {
-      const levels = {...colony.levels, [entry.id]: (colony.levels[entry.id] ?? 0) + 1};
+      const offer = quote(rules, world.settings, colony, cursor, entry);
+      const forecast = projectJob(rules, world.settings, colony, {...cursor}, entry);
+      const levels = {...cursor.levels, [entry.id]: offer.level};
       const after = economy(rules, world.settings, colony, levels, colony.percentages);
       const effects: BuildingEffect[] = [];
       const addEffect = (kind: BuildingEffect["kind"], resource: BuildingEffect["resource"], amount: bigint) => {
         if (amount > 0n) effects.push({kind, resource, amount: String(amount)});
       };
       rules.resources.forEach((resource, index) => {
-        addEffect("production", resource, after.nominal[index].floor() - nominal[index].floor());
-        addEffect("storage", resource, after.capacity[index] - capacity[index]);
+        addEffect("production", resource, after.nominal[index].floor() - baseline.nominal[index].floor());
+        addEffect("storage", resource, after.capacity[index] - baseline.capacity[index]);
       });
-      addEffect("power", "energy", after.generated.floor() - generated.floor());
+      addEffect("power", "energy", after.generated.floor() - baseline.generated.floor());
       const gap = after.demand.subtract(after.generated);
-      const oldGap = demand.subtract(generated);
-      return {...entry, ...this.offer(world, colony, rules, entry, pending),
+      const oldGap = baseline.demand.subtract(baseline.generated);
+      const reason = queued.length + Number(Boolean(pending)) >= CONSTRUCTION_LIMIT ? "La file est pleine." : offer.reason;
+      return {...entry, next_level: offer.level, cost: offer.cost.map(String),
+        duration_ms: offer.duration > BigInt(MAX_MS) ? null : Number(offer.duration), reason,
+        funding_warning: !reason && forecast.warning !== null,
         hourly_after: after.hourly.map(value => String(value.floor())),
         effects, energy_deficit: gap.numerator > 0n && oldGap.lessThan(gap) ? String(gap) : null,
         can_set_output: Boolean(entry.power || entry.output.some(Boolean))};
     });
-    const {universe_id: _, last_ms: _clock, ...details} = colony;
+    const {universe_id: _, last_ms: _clock, construction_wake_ms: _wake, ...details} = colony;
+    const costs = [pending?.payload.cost, ...queued.map(job => job.cost)];
+    const construction_total = rules.resources.map((_, index) =>
+      String(costs.reduce((sum, cost) => sum + BigInt(cost?.[index] ?? "0"), 0n)));
     return {...details, hourly: hourly.map(value => String(value.floor())), capacity: capacity.map(String),
       stocks: colony.stocks.map(value => String(value.floor())), buildings, construction: pending ?? null, history,
+      queued, construction_total,
       power: {generated: String(generated), demand: String(demand), efficiency: Number(efficiency.multiply(new Fraction(100)).floor())}};
   }
 }

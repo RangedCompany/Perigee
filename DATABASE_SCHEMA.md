@@ -7,7 +7,10 @@ La migration est appliquée dans une transaction au démarrage. `PRAGMA user_ver
 | `universe` | ID, nom, graine, mode, version de règles, réglages JSON, temps simulé et ancre murale en millisecondes, vitesse temporaire, pause | Mode standard ou personnalisé. |
 | `colony` | ID, univers, coordonnées, température, diamètre, parcelles, niveaux JSON, fractions de stock JSON, rendements JSON, curseur de production `last_ms` | Coordonnées uniques dans un univers. |
 | `event` | ID, univers, colonie, type, échéance en millisecondes, paramètres JSON, état, date de résolution | Index des échéances et contrainte partielle limitant les chantiers actifs à un par colonie. |
+| `construction_queue` | Identifiant monotone, colonie, bâtiment | Les ordres non débités sont lus par identifiant. Le curseur `colony.construction_wake_ms` planifie le réveil si la tête attend des réserves. |
 
 Les éléments de coût et les stocks sont représentés en texte. Les montants fractionnaires sont stockés sous la forme `numérateur/dénominateur`. Les clés étrangères sont activées sur les connexions de simulation. Une résolution ou annulation conserve une ligne d’historique.
 
 La migration 002 initialise chaque curseur de production au temps simulé déjà enregistré pour son univers. Les stocks d’un schéma 001 étaient à jour à cet instant. La prochaine lecture intègre la production entre ce curseur et le nouveau temps cible.
+
+La migration 003 ajoute la file et le réveil des chantiers en attente. Un chantier déjà actif garde son événement, son coût et son échéance.

@@ -1,5 +1,6 @@
 export const MAX_MS = Number.MAX_SAFE_INTEGER;
-export const ACTIONS = ["build", "cancel", "production", "clock", "advance"] as const;
+export const ACTIONS = ["build", "cancel", "cancelQueued", "production", "clock", "advance"] as const;
+export const CONSTRUCTION_LIMIT = 10;
 export type Action = typeof ACTIONS[number];
 export type Mode = "standard" | "custom";
 export type Triple<T> = [T, T, T];
@@ -39,6 +40,7 @@ export type Offer = Pick<Building, "id" | "name" | "description" | "kind" | "req
   next_level: number; cost: string[]; duration_ms: number | null;
   reason: string | null; hourly_after: string[]; can_set_output: boolean;
   effects: BuildingEffect[]; energy_deficit: string | null;
+  funding_warning: boolean;
 };
 export interface WorldSummary { id: number; name: string; seed: string; mode: Mode }
 export interface World extends WorldSummary {
@@ -48,12 +50,20 @@ export interface Job {
   id: number; due_ms: number; payload: {building: string; level: number; cost: string[]};
   status: "pending" | "completed" | "cancelled"; resolved_ms: number | null;
 }
+export interface QueuedJob {
+  id: number; building: string; level: number; cost: string[];
+  start_ms: number | null; due_ms: number | null; warning: string | null;
+}
+export interface GalaxySystem {
+  galaxy: number; system: number; positions: number;
+  colonies: {id: number; name: string; position: number}[];
+}
 export interface Colony {
   id: number; name: string; galaxy: number; system: number; position: number; temperature: number;
   diameter: number; fields: number; levels: Record<string, number>; percentages: Record<string, number>;
   stocks: string[]; hourly: string[]; capacity: string[];
   power: {generated: string; demand: string; efficiency: number};
-  buildings: Offer[]; construction: Job | null; history: Job[];
+  buildings: Offer[]; construction: Job | null; queued: QueuedJob[]; construction_total: string[]; history: Job[];
 }
 export interface Snapshot { universe: World; colonies: Colony[] }
 export interface Asset {

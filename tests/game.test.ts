@@ -178,7 +178,7 @@ describe("simulation et SQLite", () => {
     const world = create();
     expect(() => build(world, "fabricator")).toThrow("Prérequis");
     const started = build(world);
-    expect(() => build(world)).toThrow("créneau");
+    expect(() => build(world)).toThrow("niveau a changé");
     const cancel = {colony: started.id, event: started.construction?.id};
     expect(started.stocks).toEqual(["405", "470", "0"]);
     expect(game.state(world, "cancel", cancel).colonies[0].stocks).toEqual(["500", "500", "0"]);
@@ -233,8 +233,8 @@ describe("simulation et SQLite", () => {
     const archived = join(directory, "archive.sqlite3");
     await backup(game.database.sqlite, archived);
     const connection = new DatabaseSync(archived, {readOnly: true});
-    expect(connection.prepare("PRAGMA user_version").get()?.user_version).toBe(2);
-    connection.close();
+    try { expect(connection.prepare("PRAGMA user_version").get()?.user_version).toBe(3); }
+    finally { connection.close(); }
     const restored = new Game(archived, () => wall);
     try {expect(restored.state(world).colonies[0].construction?.payload.cost).toEqual(["95", "30", "0"]);}
     finally {restored.close();}
@@ -278,5 +278,56 @@ describe("simulation et SQLite", () => {
     expect(game.settleDue()).toEqual([world]);
     const changed = game.database.sqlite.prepare("SELECT id,last_ms FROM colony WHERE last_ms > 0").all();
     expect(changed.map(({id, last_ms}) => [Number(id), Number(last_ms)])).toEqual([[initial.id, 36_000]]);
+  });
+
+  test("file de dix, coût cumulé, retrait et recalcul des niveaux", () => {
+    const world = create();
+    const id = colony(world).id;
+    for (let level = 1; level <= 10; level++) game.state(world, "build", {colony: id, building: "foundry", level});
+    const full = colony(world);
+    expect(full.queued).toHaveLength(9);
+    const total = Array.from({length: 10}, (_, index) =>
+      constructionCost(foundry, index + 1, settingsFor("standard", {}))[0]).reduce((a, b) => a + b, 0n);
+    expect(full.construction_total[0]).toBe(String(total));
+    expect(full.buildings[0].reason).toMatch(/pleine/);
+    expect(() => game.state(world, "build", {colony: id, building: "foundry", level: 11})).toThrow("pleine");
+    const updated = game.state(world, "cancelQueued", {colony: id, event: full.queued[0].id}).colonies[0];
+    expect(updated.queued[0].level).toBe(2);
+    expect(updated.stocks).toEqual(full.stocks);
+    expect(updated.construction_total[0]).toBe(String(total - constructionCost(foundry, 10, settingsFor("standard", {}))[0]));
+  });
+
+  test("projection exacte, alerte de pénurie et reprise automatique hors ligne", () => {
+    const world = create();
+    const id = colony(world).id;
+    for (let level = 1; level <= 4; level++) game.state(world, "build", {colony: id, building: "foundry", level});
+    const waiting = colony(world);
+    expect(waiting.construction_total).toEqual(["770", "276", "0"]);
+    expect(waiting.queued.map(job => job.start_ms)).toEqual([36_000, 81_000, 32_400_000]);
+    expect(waiting.queued[0].warning).toBeNull();
+    expect(waiting.queued[2].warning).toMatch(/insuffisantes/);
+    wall += 137_250;
+    expect(game.settleDue()).toEqual([world]);
+    expect(colony(world).levels.foundry).toBe(3);
+    expect(colony(world).construction).toBeNull();
+    expect(game.nextWake()).toBe(32_400_000 - 137_250);
+    wall += 32_400_000 - 137_250;
+    restart();
+    game.checkpoint();
+    expect(colony(world).construction?.payload).toMatchObject({level: 4, cost: ["320", "122", "0"]});
+    expect(colony(world).stocks[0]).toBe("0");
+    expect(colony(world).queued).toHaveLength(0);
+  });
+
+  test("galaxie bornée et position de la planète active", () => {
+    const world = create({galaxies: 3, systems: 40, positions: 12});
+    const home = colony(world);
+    expect(game.galaxy(world, home.galaxy, home.system)).toMatchObject({
+      positions: 12, colonies: [{id: home.id, name: home.name, position: home.position}],
+    });
+    const other = home.galaxy === 3 ? 1 : 3;
+    expect(game.galaxy(world, other, 40)).toEqual({galaxy: other, system: 40, positions: 12, colonies: []});
+    expect(() => game.galaxy(world, 4, 1)).toThrow("Galaxie");
+    expect(() => game.galaxy(world, 1, 41)).toThrow("Système");
   });
 });

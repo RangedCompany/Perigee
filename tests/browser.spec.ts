@@ -79,7 +79,8 @@ test("configuration personnalisée, arrêt automatique du chantier et WebSocket"
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
   await page.getByRole("button", {name: "Construire Fonderie orbitale niveau 1"}).click();
   await expect(page.getByText("Niveau 1 en construction")).toBeVisible();
-  await expect(page.getByRole("button", {name: "Construire Fonderie orbitale niveau 2"})).toBeVisible({timeout: 4800});
+  await expect(page.getByText("Niveau 1 en construction")).toBeHidden({timeout: 4800});
+  await expect(page.getByText("Niv. 1", {exact: true})).toBeVisible();
   expect(messages.filter(message => message.type === "universe.changed" && message.universe === id).length).toBeGreaterThanOrEqual(2);
   expect((await request.post(`/api/universes/${id}/advance`, {data: {seconds: 1}})).status()).toBe(400);
 });
@@ -107,4 +108,38 @@ test("choix de Hubble et multiplicateurs affichés dans la partie", async ({page
   await expect(page.getByText("0 / 233", {exact: true})).toBeVisible();
   await expect(page.getByText("×0,5", {exact: true})).toBeVisible();
   await expect(page.getByText("×5", {exact: true})).toHaveCount(3);
+});
+
+test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, request}) => {
+  const {id} = await (await request.post("/api/universes", {
+    data: {name: "Navigation", seed: "secteur", mode: "custom", settings: {galaxies: 3, systems: 25, positions: 12}},
+  })).json();
+  await request.post(`/api/universes/${id}/clock`, {data: {paused: true, rate: 1}});
+  await page.goto("/#industry");
+  await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
+  await page.getByRole("link", {name: "Ressources", exact: true}).click();
+  const panel = page.getByRole("complementary", {name: "Planètes"});
+  await expect(panel.getByRole("button", {name: /Aster/})).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByText("Emplacement libre")).toHaveCount(3);
+  for (let level = 1; level <= 4; level++) {
+    const action = level === 1 ? "Construire" : "Ajouter à la file";
+    await page.getByRole("button", {name: `${action} Fonderie orbitale niveau ${level}`}).click();
+  }
+  await expect(page.getByRole("heading", {name: /File de construction 4 \/ 10/})).toBeVisible();
+  await expect(page.getByRole("list", {name: "Coût total de la file"}).getByText("770")).toBeVisible();
+  await expect(page.getByRole("list", {name: "Chantiers programmés"}).getByRole("img", {name: /Réserves insuffisantes/})).toBeVisible();
+  await page.getByRole("button", {name: "Retirer Fonderie orbitale niveau 4"}).click();
+  await expect(page.getByRole("heading", {name: /File de construction 3 \/ 10/})).toBeVisible();
+  await page.getByRole("link", {name: "Galaxie", exact: true}).click();
+  await expect(page.getByRole("table").getByRole("button", {name: "Aster"})).toBeVisible();
+  await page.getByLabel("Galaxie", {exact: true}).fill("3");
+  await page.getByLabel("Système", {exact: true}).fill("25");
+  await page.getByRole("button", {name: "Aller", exact: true}).click();
+  await expect(page.getByRole("heading", {name: "Système [3 : 25]"})).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(13);
+  await page.getByRole("button", {name: "Galaxie suivante"}).click();
+  await page.getByRole("button", {name: "Système suivant"}).click();
+  await expect(page.getByRole("heading", {name: "Système [1 : 1]"})).toBeVisible();
+  await page.getByRole("button", {name: "Ma planète", exact: true}).click();
+  await expect(page.getByRole("table").getByRole("button", {name: "Aster"})).toBeVisible();
 });

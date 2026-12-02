@@ -1,5 +1,5 @@
 import { Worker } from "node:worker_threads";
-import { GameError, type Snapshot, type WorldSummary } from "../../packages/shared/index.js";
+import { GameError, type GalaxySystem, type Snapshot, type WorldSummary } from "../../packages/shared/index.js";
 import type { Request } from "./worker.js";
 
 type Reply = {ready?: boolean; seq: number; value: unknown; wake: number | null; changed?: number[];
@@ -64,6 +64,9 @@ export class Simulation {
 
   list() { return this.send<WorldSummary[]>({kind: "list"}); }
   create(value: unknown) { return this.send<number>({kind: "create", value}); }
+  galaxy(id: number, galaxy: number, system: number) {
+    return this.send<GalaxySystem>({kind: "galaxy", id, galaxy, system});
+  }
   state(id: number, action?: Extract<Request, {kind: "state"}>["action"], value?: unknown) {
     return this.send<Snapshot>({kind: "state", id, action, value});
   }

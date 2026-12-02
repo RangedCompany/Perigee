@@ -17,4 +17,6 @@ Les règles v1 disposent de leur propre jeu de tests. Les calculateurs externes 
 
 Les scénarios v2 couvrent aussi la sélection Hubble, le départ à 500/500/0, le maintien des règles d’une partie v1, la construction en déficit, le réglage de la production et les vues séparées de développement.
 
+La file est vérifiée à dix ordres. Les tests comparent le total exact, le débit différé, le retrait sans remboursement d’un ordre non payé et le réveil hors ligne dès que les ressources suffisent. Le navigateur vérifie la navigation par coordonnées et le retour de la dernière galaxie et du dernier système aux premiers.
+
 La validation initiale sous Windows a aussi vérifié l’ouverture depuis `START.bat`, la copie SQLite pendant une partie, l’arrêt, la restauration dans une base de test et la reprise d’un chantier avec ses coûts et réserves.

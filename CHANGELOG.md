@@ -1,5 +1,11 @@
 # Historique
 
+## File et galaxie
+
+- File de construction par colonie avec dix places, coût total, prévision de pénurie et reprise automatique.
+- Vue Galaxie avec navigation par flèches ou coordonnées et accès au système de la planète active.
+- Panneau des planètes à droite avec sélection et emplacements réservés aux futures colonies.
+
 ## Règles v2
 
 - Préréglages Classique ×1 et Hubble FR. L’économie accélère la production et les chantiers des nouveaux univers.

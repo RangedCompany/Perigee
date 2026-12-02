@@ -18,12 +18,13 @@
 | Économie | Production de base, industrie, rendement par bâtiment, position, température, modulation et plafonds de stockage | Testée |
 | Interface de développement | Vues Ressources, Installations et Rendements, chantier commun, icônes de ressources, gains utiles, avertissement énergétique | Vérifiée |
 | Économie avancée | Génération orbitale, fusion et consommation de combustible, extraction auxiliaire, commerce, bonus d’empire | À implémenter |
-| Bâtiments | Six installations originales, prérequis, occupations, coûts par ressource, temps, file, annulation et remboursement | Vérifiée |
+| Bâtiments | Six installations originales, prérequis, parcelles, file de dix, coût total, prévision des réserves et remboursement | Vérifiée |
 | Bâtiments | Démolition, files multiples, installations scientifiques et militaires, extension de surface, structures lunaires | À implémenter |
 | Recherche | Dépendances et effets scientifiques, industriels, de navigation, de détection et militaires | À implémenter |
 | Vaisseaux | Registre de vaisseaux, production, structure, bouclier, armement, capacités, propulsion, consommation, rôles | À implémenter |
 | Défenses | Batteries, boucliers, interception, construction, plafonds, réparation et débris | À implémenter |
-| Univers | Galaxie navigable, systèmes, positions libres, corps, joueurs actifs/inactifs, alliances, activités, protection, débris | À implémenter |
+| Univers | Galaxie navigable, systèmes, positions libres et colonies sauvegardées | Vérifiée |
+| Univers | Joueurs actifs/inactifs, alliances, activités, protection et débris | À implémenter |
 | Lunes | Formation, diamètre, parcelles, construction, détection, porte et destruction | À implémenter |
 | Flottes | Transport, stationnement, attaque, opérations collectives, espionnage, colonisation, récupération, expédition, missions lunaires, rappel et retour | À implémenter |
 | Flottes | Distance, vitesse du groupe, propulsions, carburant, fret, emplacements, retour, événements intermédiaires | À implémenter |

@@ -4,6 +4,7 @@ import { GameError, type Action } from "../../packages/shared/index.js";
 
 export type Request =
   | {kind: "create"; value: unknown}
+  | {kind: "galaxy"; id: number; galaxy: number; system: number}
   | {kind: "state"; id: number; action?: Action; value?: unknown}
   | {kind: "list" | "settle" | "stop"};
 
@@ -20,6 +21,7 @@ port.on("message", ({seq, request}: {seq: number; request: Request}) => {
     switch (request.kind) {
       case "list": value = game.list(); break;
       case "create": value = game.create(request.value); break;
+      case "galaxy": value = game.galaxy(request.id, request.galaxy, request.system); break;
       case "state":
         value = game.state(request.id, request.action, request.value,
           request.action ? undefined : () => changed.push(request.id));

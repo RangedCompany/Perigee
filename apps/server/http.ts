@@ -82,6 +82,12 @@ export async function makeServer({port, path, token, stop}: {
   app.post("/api/universes", async (request, reply) => reply.code(201).send({id: await simulation.create(request.body)}));
   app.get<{Params: {id: string}}>("/api/universes/:id", async (request, reply) =>
     reply.header("Cache-Control", "no-store").send(await simulation.state(integer(Number(request.params.id), 1, MAX_MS, "Univers"))));
+  app.get<{Params: {id: string; galaxy: string; system: string}}>("/api/universes/:id/galaxy/:galaxy/:system",
+    async (request, reply) => {
+      const {id, galaxy, system} = request.params;
+      return reply.header("Cache-Control", "no-store").send(await simulation.galaxy(
+        integer(Number(id), 1, MAX_MS, "Univers"), Number(galaxy), Number(system)));
+    });
   app.post<{Params: {id: string; action: Action}}>("/api/universes/:id/:action", async (request, reply) => {
     if (!ACTIONS.includes(request.params.action)) return reply.code(404).send({error: "Action inconnue."});
     const id = integer(Number(request.params.id), 1, MAX_MS, "Univers");

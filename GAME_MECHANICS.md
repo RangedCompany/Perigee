@@ -8,6 +8,8 @@ La vue **Ressources** regroupe la fonderie, le jardin silicaté, la station cryo
 
 Un déficit d’énergie est signalé avant construction avec le bilan prévu. Le chantier reste disponible si ses autres conditions sont réunies. **Rendements** regroupe les curseurs des mines et générateurs construits. Diminuer le rendement d’une mine réduit proportionnellement sa production nominale et sa demande d’énergie.
 
-Un chantier actif par colonie. Les ressources sont débitées au départ et rendues intégralement en cas d’annulation avant échéance, y compris si le remboursement dépasse le stockage. La production reprend automatiquement lorsqu’une dépense ramène la réserve sous le plafond. Le journal affiche les dix derniers chantiers résolus.
+La file peut contenir dix chantiers par colonie, dont un actif. Le coût total inclut le chantier actif, déjà payé. Les chantiers en attente sont débités à leur démarrage. La prévision tient compte de la production, du stockage et des travaux précédents. Un point d’exclamation indique un démarrage retardé ou indéterminé. La file reprend automatiquement quand la colonie peut financer l’ordre en tête. Après retrait d’un chantier, les niveaux et les prévisions sont recalculés. Si un prérequis supprimé bloque un ordre, celui-ci peut être retiré de la file.
+
+L’annulation du chantier actif avant échéance rend ses coûts, y compris au-delà du plafond de stockage. Le retrait d’un ordre en attente ne modifie pas les réserves. Le journal affiche les dix derniers chantiers résolus. La vue Galaxie affiche les positions libres et les colonies sauvegardées dans chaque système. Les flèches permettent de passer de la dernière galaxie ou du dernier système au premier.
 
 La console optionnelle commande l’horloge. Les profils standard et personnalisé sont propres à Périgée. Le choix du profil et de la console est sauvegardé par partie.

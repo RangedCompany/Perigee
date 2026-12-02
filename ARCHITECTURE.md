@@ -27,7 +27,7 @@ Les montants entiers sont des `BigInt`. L’intégration économique utilise des
 ## Simulation
 
 - L’horloge monotone du processus avance à partir d’une ancre murale. Après redémarrage, la dernière date enregistrée permet le rattrapage.
-- Au démarrage, le Worker traite les échéances déjà dues. Un seul réveil est programmé à partir de la prochaine échéance de la base pour les univers en cours. Les événements sont résolus dans l’ordre `(due_ms, id)` dans leur univers.
+- Au démarrage, le Worker traite les échéances déjà dues. Un seul réveil couvre les fins de chantier et les têtes de file dont le financement est prévu. Chaque colonie déroule les échéances dans l’ordre chronologique. Les chantiers de colonies différentes ont des stocks indépendants.
 - Chaque colonie a un curseur de production. Une résolution en arrière-plan charge les colonies concernées, règle leur économie par segments jusqu’à l’échéance, puis conserve l’état. Le snapshot REST rattrape le stock des colonies qu’il affiche.
 - L’horloge, les stocks, les niveaux et les événements sont modifiés dans la même transaction. Une annulation exige l’identifiant du chantier actif. Une construction exige le niveau proposé à la lecture.
 - La pause, le coefficient temporaire et les paramètres permanents ont des effets distincts. Le serveur continue à ordonnancer les échéances même sans navigateur. Après fermeture, la politique hors ligne de chaque univers contrôle le délai admissible.
@@ -41,6 +41,8 @@ Les montants entiers sont des `BigInt`. L’intégration économique utilise des
 | `POST /api/universes` | Création d’une partie et de sa colonie initiale depuis une graine. |
 | `GET /api/universes/{id}` | État, stocks et offres de construction calculés côté serveur. |
 | `POST /api/universes/{id}/build`, `/cancel`, `/production` | Démarrage, annulation et modulation du rendement. |
+| `POST /api/universes/{id}/cancelQueued` | Retrait d’un ordre en attente. |
+| `GET /api/universes/{id}/galaxy/{galaxy}/{system}` | Positions et colonies d’un système, dans les limites fixées par l’univers. |
 | `POST /api/universes/{id}/clock`, `/advance` | Pause, reprise, accélération temporaire et avance simulée. |
 | `WS /api/events` | Émet `universe.changed` avec l’identifiant de la partie. Le client relit l’état par REST. |
 

@@ -1,0 +1,62 @@
+import { accrue, constructionCost, constructionTime, economy, HOUR } from "../formulas/index.js";
+import { Fraction } from "../formulas/fraction.js";
+import type { Registry } from "../game-data/index.js";
+import { MAX_MS, type Building, type Settings } from "../shared/index.js";
+
+type Site = {position: number; temperature: number; percentages: Record<string, number>; fields: number};
+export type Cursor = {time: number | null; levels: Record<string, number>; stocks: Fraction[]};
+
+export function quote(rules: Registry, settings: Settings, site: Site, cursor: Cursor, building: Building) {
+  const {levels} = cursor;
+  const level = (levels[building.id] ?? 0) + 1;
+  const cost = constructionCost(building, level, settings);
+  const duration = constructionTime(rules, building, level, levels.fabricator ?? 0, settings);
+  let reason: string | null = null;
+  if (level > rules.max_level) reason = "Niveau maximal atteint.";
+  else if (Object.values(levels).reduce((sum, value) => sum + value, 0) >= site.fields) {
+    reason = "La colonie est à court de parcelles.";
+  } else if (Object.entries(building.requires).some(([key, required]) => (levels[key] ?? 0) < required)) {
+    reason = "Prérequis incomplets.";
+  } else if (duration > BigInt(MAX_MS - (cursor.time ?? 0))) {
+    reason = "L’échéance dépasse la plage de l’horloge.";
+  }
+  return {level, cost, duration, reason};
+}
+
+export function funding(rules: Registry, settings: Settings, site: Site, cursor: Cursor, cost: bigint[]) {
+  const {hourly, capacity} = economy(rules, settings, site, cursor.levels, site.percentages);
+  let wait = 0n;
+  for (const [index, amount] of cost.entries()) {
+    const needed = new Fraction(amount).subtract(cursor.stocks[index]);
+    if (needed.numerator <= 0n) continue;
+    if (capacity[index] < amount || hourly[index].numerator <= 0n) return {wait: null, hourly, capacity};
+    const ms = needed.multiply(new Fraction(HOUR)).divide(hourly[index]).ceil();
+    if (ms > wait) wait = ms;
+  }
+  return {wait, hourly, capacity};
+}
+
+export function projectJob(rules: Registry, settings: Settings, site: Site, cursor: Cursor, building: Building) {
+  const offer = quote(rules, settings, site, cursor, building);
+  const {cost, duration, level, reason} = offer;
+  let start: number | null = null;
+  let due: number | null = null;
+  let warning = reason;
+  if (!reason && cursor.time === null) warning = "En attente d’un chantier précédent.";
+  if (!reason && cursor.time !== null) {
+    const {wait, hourly, capacity} = funding(rules, settings, site, cursor, cost);
+    if (wait === null || BigInt(cursor.time) + wait + duration > BigInt(MAX_MS)) {
+      warning = "Réserves insuffisantes à l’heure prévue. Démarrage indéterminé.";
+    } else {
+      start = cursor.time + Number(wait);
+      due = start + Number(duration);
+      if (wait > 0n) warning = "Réserves insuffisantes à l’heure prévue. Démarrage retardé.";
+      const duringWait = accrue(cursor.stocks, hourly, capacity, Number(wait));
+      const paid = duringWait.map((stock, index) => stock.subtract(new Fraction(cost[index])));
+      cursor.stocks = accrue(paid, hourly, capacity, Number(duration));
+    }
+  }
+  cursor.time = due;
+  if (!reason) cursor.levels = {...cursor.levels, [building.id]: level};
+  return {level, cost: cost.map(String), start_ms: start, due_ms: due, warning};
+}

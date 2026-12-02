@@ -25,9 +25,16 @@ export const colonies = sqliteTable("colony", {
   diameter: integer().notNull(),
   fields: integer().notNull(),
   last_ms: integer().notNull().default(0),
+  construction_wake_ms: integer(),
   levels: text({mode: "json"}).$type<Record<string, number>>().notNull(),
   stocks: text({mode: "json"}).$type<string[]>().notNull(),
   percentages: text({mode: "json"}).$type<Record<string, number>>().notNull(),
+});
+
+export const constructionQueue = sqliteTable("construction_queue", {
+  id: integer().primaryKey({autoIncrement: true}),
+  colony_id: integer().notNull().references(() => colonies.id),
+  building: text().notNull(),
 });
 
 export const events = sqliteTable("event", {

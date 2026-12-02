@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { Action, Asset, BuildingEffect, Colony, Offer, Snapshot, WorldSummary } from "../../packages/shared/index.js";
+import { CONSTRUCTION_LIMIT, type Action, type Asset, type BuildingEffect, type Colony, type GalaxySystem,
+  type Offer, type Snapshot, type World, type WorldSummary } from "../../packages/shared/index.js";
 import { serverFactors, universePresets, type PresetId } from "../../packages/game-data/universe-presets.js";
 import "./style.css";
 
@@ -21,7 +22,7 @@ const dimensions = [["galaxies", "Galaxies", 9, 1, 99], ["systems", "Systèmes p
   ["offline_limit_hours", "Plafond hors ligne (h)", "", 1, 8760]] as const;
 const links = [
   ["overview", "◈", "Vue orbitale"], ["industry", "▥", "Ressources"], ["facilities", "⌂", "Installations"],
-  ["production", "≡", "Rendements"], ["journal", "≋", "Journal"],
+  ["production", "≡", "Rendements"], ["galaxy", "✧", "Galaxie"], ["journal", "≋", "Journal"],
   ["admin", "⌁", "Console"], ["setup", "+", "Nouvel univers"],
 ] as const;
 type Send = (action: Action, data: Record<string, unknown>) => void;
@@ -87,31 +88,51 @@ function Resources({colony}: {colony?: Colony}) {
   </header>;
 }
 
-function Queue({snapshot, send, sampled, showResourceLink = false}: {
-  snapshot: Snapshot; send: Send; sampled: number; showResourceLink?: boolean;
+function Cost({values, label}: {values: string[]; label: string}) {
+  return <ul className="costs" aria-label={label}>{resources.map((resource, index) => values[index] !== "0" &&
+    <li key={resource} title={resourceNames[resource]}><ResourceIcon resource={resource} />
+      <span className="sr-only">{resourceNames[resource]} </span><strong>{qty(values[index])}</strong></li>)}</ul>;
+}
+
+function Queue({world, colony, send, sampled, showResourceLink = false}: {
+  world: World; colony: Colony; send: Send; sampled: number; showResourceLink?: boolean;
 }) {
   const [now, setNow] = useState(() => performance.now());
-  const colony = snapshot.colonies[0];
   const event = colony.construction;
-  const world = snapshot.universe;
+  const count = colony.queued.length + Number(Boolean(event));
+  const hasCountdown = Boolean(event || colony.queued.some(job => job.start_ms !== null));
   useEffect(() => {
-    if (!event || world.paused) return;
+    if (!hasCountdown || world.paused) return;
     const timer = window.setInterval(() => setNow(performance.now()), 200);
     return () => window.clearInterval(timer);
-  }, [event?.id, world.paused]);
+  }, [hasCountdown, world.paused]);
   const elapsed = world.paused ? 0 : Math.max(0, now - sampled) * world.rate;
-  const building = colony.buildings.find(item => item.id === event?.payload.building);
-  return <section className="panel"><h2>Chantier</h2>{event ?
-    <div className="queue-body"><div><strong>{building?.name}</strong><small>Niveau {event.payload.level} en construction</small></div>
-      <time className="countdown">{duration(event.due_ms - world.simulated_ms - elapsed)}</time>
-      <button className="quiet" onClick={() => send("cancel", {colony: colony.id, event: event.id})}>Annuler</button></div> :
-    <div className="queue-body idle"><span>Créneau libre</span>
-      {showResourceLink && <a href="#industry">Ouvrir les ressources ↗</a>}</div>}
+  const remaining = (date: number) => duration(date - world.simulated_ms - elapsed);
+  const name = (id: string) => colony.buildings.find(item => item.id === id)?.name ?? id;
+  return <section className="panel construction-queue"><h2>File de construction <span>{count} / {CONSTRUCTION_LIMIT}</span></h2>
+    {count === 0 ? <div className="queue-body idle"><span>File vide</span>
+      {showResourceLink && <a href="#industry">Ouvrir les ressources ↗</a>}</div> :
+      <><ol className="queue-list" aria-label="Chantiers programmés">
+        {event && <li className="queue-body"><div><strong>{name(event.payload.building)}</strong>
+          <small>Niveau {event.payload.level} en construction</small></div>
+          <time className="countdown">{remaining(event.due_ms)}</time>
+          <button className="quiet" onClick={() => send("cancel", {colony: colony.id, event: event.id})}>Annuler</button></li>}
+        {colony.queued.map(job => <li className="queue-body" key={job.id}>
+          <div><strong>{name(job.building)} · niv. {job.level}</strong>
+            <small>{job.start_ms === null ? "En attente" : `Départ dans ${remaining(job.start_ms)}`}</small></div>
+          {job.warning && <span className="warning-icon queue-warning" title={job.warning}
+            role="img" aria-label={job.warning}>!</span>}
+          <button className="quiet" aria-label={`Retirer ${name(job.building)} niveau ${job.level}`}
+            onClick={() => send("cancelQueued", {colony: colony.id, event: job.id})}>Retirer</button>
+        </li>)}
+      </ol><div className="queue-total"><strong title="Inclut le chantier en cours, déjà payé.">Coût total</strong>
+        <Cost values={colony.construction_total} label="Coût total de la file" /></div></>}
   </section>;
 }
 
-function Overview({snapshot, art, sampled, send}: {snapshot: Snapshot; art: Asset[]; sampled: number; send: Send}) {
-  const colony = snapshot.colonies[0];
+function Overview({snapshot, colony, art, sampled, send}: {
+  snapshot: Snapshot; colony: Colony; art: Asset[]; sampled: number; send: Send;
+}) {
   const fields = Object.values(colony.levels).reduce((total, level) => total + level, 0);
   return <>
     <section className="hero"><div className="planet" aria-hidden="true"><Picture art={art} id="aster" type="optimized" /></div>
@@ -120,7 +141,7 @@ function Overview({snapshot, art, sampled, send}: {snapshot: Snapshot; art: Asse
         <dl className="telemetry"><div><dt>Température</dt><dd>{colony.temperature} °C</dd></div>
           <div><dt>Diamètre</dt><dd>{number.format(colony.diameter)} km</dd></div>
           <div><dt>Parcelles</dt><dd>{fields} / {colony.fields}</dd></div></dl></div></section>
-    <Queue snapshot={snapshot} sampled={sampled} send={send} showResourceLink />
+    <Queue world={snapshot.universe} colony={colony} sampled={sampled} send={send} showResourceLink />
     <section className="panel"><h2>Production et stockage</h2>
       <table><thead><tr><th>Ressource</th><th>Réserve</th><th>Capacité</th><th>Production / h</th></tr></thead>
         <tbody>{resources.map((resource, index) => <tr key={resource}><th scope="row">
@@ -152,13 +173,13 @@ function ProductionControl({colony, building, saved, send}: {colony: number; bui
 function BuildingCard({colony, building, art, send}: {colony: Colony; building: Offer; art: Asset[]; send: Send}) {
   const level = colony.levels[building.id] ?? 0;
   const saved = colony.percentages[building.id] ?? 100;
+  const actionLabel = colony.construction || colony.queued.length || building.funding_warning
+    ? "Ajouter à la file" : "Construire";
   return <article className={`card ${building.kind}`}>
     <div className="card-art" aria-hidden="true"><Picture art={art} id={building.id} /><span>{groups[building.kind]}</span></div>
     <div className="card-body"><div className="card-title"><h2>{building.name}</h2><span>Niv. {level}</span></div>
       <p>{building.description}</p>
-      <ul className="costs" aria-label="Coût de construction">{resources.map((resource, index) => building.cost[index] !== "0" &&
-        <li key={resource} title={resourceNames[resource]}><ResourceIcon resource={resource} />
-          <span className="sr-only">{resourceNames[resource]} </span><strong>{qty(building.cost[index])}</strong></li>)}</ul>
+      <Cost values={building.cost} label="Coût de construction" />
       <p className="detail">{duration(building.duration_ms)} · Niveau {building.next_level}</p>
       {Object.keys(building.requires).length > 0 && <p className="detail">Requiert {Object.entries(building.requires)
         .map(([id, minimum]) => `${colony.buildings.find(item => item.id === id)?.name} niv. ${minimum}`).join(", ")}</p>}
@@ -175,22 +196,106 @@ function BuildingCard({colony, building, art, send}: {colony: Colony; building: 
       </p>}
       {building.can_set_output && level > 0 && <ProductionControl key={saved}
         colony={colony.id} building={building} saved={saved} send={send} />}
-      <button disabled={Boolean(building.reason)} aria-label={`Construire ${building.name} niveau ${building.next_level}`}
-        onClick={() => send("build", {colony: colony.id, building: building.id, level: building.next_level})}>Construire</button>
+      <div className="build-action">
+        <button disabled={Boolean(building.reason)} aria-label={`${actionLabel} ${building.name} niveau ${building.next_level}`}
+          onClick={() => send("build", {colony: colony.id, building: building.id, level: building.next_level})}>
+          {actionLabel}
+        </button>
+        {building.funding_warning && <span className="warning-icon queue-warning" role="img"
+          title="Le chantier devra attendre les réserves ou la résolution de la file."
+          aria-label="Démarrage à vérifier">!</span>}
+      </div>
       {building.reason && <p className="detail">{building.reason}</p>}
     </div></article>;
 }
 
-function ConstructionView({snapshot, art, sampled, send, facilities}: {
-  snapshot: Snapshot; art: Asset[]; sampled: number; send: Send; facilities: boolean;
+function ConstructionView({world, colony, art, sampled, send, facilities}: {
+  world: World; colony: Colony; art: Asset[]; sampled: number; send: Send; facilities: boolean;
 }) {
-  const colony = snapshot.colonies[0];
   const visible = colony.buildings.filter(building => (building.kind === "facility") === facilities);
   return <><h1>{facilities ? "Installations" : "Ressources"}</h1>
-    <Queue snapshot={snapshot} sampled={sampled} send={send} />
+    <Queue world={world} colony={colony} sampled={sampled} send={send} />
     <div className="building-grid">{visible.map(building => <BuildingCard
       key={`${colony.id}/${building.id}`} colony={colony} building={building} art={art} send={send} />)}</div>
   </>;
+}
+
+function PlanetPanel({colonies, active, art, choose}: {
+  colonies: Colony[]; active: number; art: Asset[]; choose: (id: number) => void;
+}) {
+  return <aside className="planet-panel" aria-label="Planètes">
+    <h2>Planètes</h2>
+    {colonies.map(colony => <button key={colony.id} type="button" className="planet-slot" aria-pressed={colony.id === active}
+      onClick={() => choose(colony.id)}>
+      <span className="planet-orb"><Picture art={art} id="aster" /></span>
+      <span><strong>{colony.name}</strong><small>[{coords(colony)}]</small></span>
+    </button>)}
+    {Array.from({length: Math.max(0, 4 - colonies.length)}, (_, index) =>
+      <div key={index} className="planet-slot empty-slot"><span aria-hidden="true">+</span><small>Emplacement libre</small></div>)}
+  </aside>;
+}
+
+function GalaxyView({world, colony, select}: {world: World; colony: Colony; select: (id: number) => void}) {
+  const [address, setAddress] = useState({galaxy: colony.galaxy, system: colony.system});
+  const [galaxyText, setGalaxyText] = useState(String(address.galaxy));
+  const [systemText, setSystemText] = useState(String(address.system));
+  const [result, setResult] = useState<GalaxySystem>();
+  const [error, setError] = useState("");
+  function go(galaxy: number, system: number) {
+    setGalaxyText(String(galaxy));
+    setSystemText(String(system));
+    if (error || galaxy !== address.galaxy || system !== address.system) {
+      setResult(undefined);
+      setError("");
+      setAddress({galaxy, system});
+    }
+  }
+  useEffect(() => {
+    const controller = new AbortController();
+    void api<GalaxySystem>(`/${world.id}/galaxy/${address.galaxy}/${address.system}`, undefined, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setResult(data); })
+      .catch(problem => { if (!controller.signal.aborted) setError(problem.message); });
+    return () => controller.abort();
+  }, [world.id, address]);
+  const step = (value: number, delta: number, limit: number) => (value + delta + limit - 1) % limit + 1;
+  return <><h1>Galaxie</h1><section className="panel inset">
+    <form className="galaxy-controls" onSubmit={event => {
+      event.preventDefault();
+      go(Number(galaxyText), Number(systemText));
+    }}>
+      <div className="galaxy-picker"><label htmlFor="galaxy-number">Galaxie</label>
+        <button type="button" className="quiet" aria-label="Galaxie précédente"
+          onClick={() => go(step(address.galaxy, -1, world.settings.galaxies), address.system)}>‹</button>
+        <input id="galaxy-number" type="number" min="1" max={world.settings.galaxies} required
+          value={galaxyText} onChange={event => setGalaxyText(event.target.value)} />
+        <button type="button" className="quiet" aria-label="Galaxie suivante"
+          onClick={() => go(step(address.galaxy, 1, world.settings.galaxies), address.system)}>›</button>
+      </div>
+      <div className="galaxy-picker"><label htmlFor="system-number">Système</label>
+        <button type="button" className="quiet" aria-label="Système précédent"
+          onClick={() => go(address.galaxy, step(address.system, -1, world.settings.systems))}>‹</button>
+        <input id="system-number" type="number" min="1" max={world.settings.systems} required
+          value={systemText} onChange={event => setSystemText(event.target.value)} />
+        <button type="button" className="quiet" aria-label="Système suivant"
+          onClick={() => go(address.galaxy, step(address.system, 1, world.settings.systems))}>›</button>
+      </div>
+      <button>Aller</button>
+      <button type="button" className="quiet" onClick={() => go(colony.galaxy, colony.system)}>Ma planète</button>
+    </form>
+  </section>
+  <section className="panel">
+    <h2>Système [{address.galaxy} : {address.system}]</h2>
+    {error ? <p className="inset" role="alert">{error}</p> : !result ? <p className="inset">Chargement…</p> :
+      <table className="galaxy-table"><thead><tr><th>Position</th><th>Planète</th><th>État</th></tr></thead>
+        <tbody>{Array.from({length: result.positions}, (_, index) => {
+          const position = index + 1;
+          const occupied = result.colonies.find(item => item.position === position);
+          return <tr key={position}><th scope="row">{position}</th><td>
+            {occupied ? <button className="galaxy-planet" onClick={() => select(occupied.id)}>
+              <span className="planet-orb" aria-hidden="true" />{occupied.name}</button> : "—"}</td>
+            <td>{occupied ? "Votre colonie" : "Position libre"}</td></tr>;
+        })}</tbody></table>}
+  </section></>;
 }
 
 function ProductionView({colony, send}: {colony: Colony; send: Send}) {
@@ -302,12 +407,13 @@ function App() {
   const [hash, setHash] = useState(location.hash.slice(1));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [activeColony, setActiveColony] = useState<number>();
   const revision = useRef(0);
   const changing = useRef(false);
   const snapshotForWorld = snapshot?.state.universe.id === selected ? snapshot : undefined;
   const state = snapshotForWorld?.state;
   const sampled = snapshotForWorld?.sampled ?? 0;
-  const colony = state?.colonies[0];
+  const colony = state?.colonies.find(item => item.id === activeColony) ?? state?.colonies[0];
   const valid = links.some(([page]) => page === hash) && (hash !== "admin" || state?.universe.settings.admin);
   const page = !state || hash === "setup" ? "setup" : valid ? hash : "overview";
 
@@ -392,7 +498,11 @@ function App() {
   const send: Send = (action, data) => {if (selected) void mutate(action, data);};
   const loading = selected === null || (selected > 0 && !state && !error);
 
-  return <div className="shell">
+  const chooseColony = (id: number) => {
+    setActiveColony(id);
+    if (page === "galaxy" || page === "setup") location.hash = "overview";
+  };
+  return <div className={colony && page !== "setup" ? "shell with-planets" : "shell"}>
     <aside className="rail">
       <a className="brand" href="#overview"><span className="orbit" aria-hidden="true" />PÉRIGÉE</a>
       <label className="world-label" htmlFor="world">Univers</label>
@@ -410,20 +520,23 @@ function App() {
       <nav aria-label="Commandement">{links.filter(([page]) => page !== "admin" || state?.universe.settings.admin)
         .map(([id, icon, label]) => <a key={id} href={`#${id}`} aria-current={page === id ? "page" : undefined}>
           <span aria-hidden="true">{icon}</span> {label}</a>)}</nav>
-      {colony && <div className="rail-colony"><small>Colonie active</small><strong>{colony.name}</strong><span>[{coords(colony)}]</span></div>}
       <div className="rail-footer"><span /> Simulation locale</div>
     </aside>
     <div className="deck"><Resources colony={colony} /><div id="notice" role="status">{error}</div>
       <main aria-busy={loading}>
         {loading ? <p>Connexion au serveur local…</p> :
           page === "setup" || !state || !colony ? <Setup art={art} submit={data => void mutate("create", data)} showError={setError} busy={busy} /> :
-          page === "overview" ? <Overview snapshot={state} art={art} sampled={sampled} send={send} /> :
+          page === "overview" ? <Overview snapshot={state} colony={colony} art={art} sampled={sampled} send={send} /> :
           page === "journal" ? <Journal colony={colony} /> :
           page === "admin" ? <Admin snapshot={state} send={send} /> :
+          page === "galaxy" ? <GalaxyView key={state.universe.id} world={state.universe} colony={colony} select={chooseColony} /> :
           page === "production" ? <ProductionView colony={colony} send={send} /> :
-          <ConstructionView snapshot={state} sampled={sampled} art={art} send={send} facilities={page === "facilities"} />}
+          <ConstructionView world={state.universe} colony={colony} sampled={sampled} art={art} send={send}
+            facilities={page === "facilities"} />}
       </main>
     </div>
+    {state && colony && page !== "setup" &&
+      <PlanetPanel colonies={state.colonies} active={colony.id} art={art} choose={chooseColony} />}
   </div>;
 }
 
