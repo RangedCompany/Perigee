@@ -29,9 +29,10 @@ Le calculateur de coûts utilise les définitions du registre avant l’arrondi 
 ## Simulation
 
 - L’horloge monotone du processus avance à partir d’une ancre murale. Après redémarrage, la dernière date enregistrée permet le rattrapage.
-- Au démarrage, le Worker traite les échéances déjà dues. Un seul réveil couvre les fins de chantier et de recherche ainsi que les têtes de file dont le financement est prévu. Les chantiers de colonies différentes ont des stocks indépendants.
+- Au démarrage, le Worker traite les échéances déjà dues. Un seul réveil couvre la construction, la recherche, la fabrication, les mouvements de flotte et les têtes de file dont le financement est prévu. À date égale, les événements sont réglés par identifiant avant le démarrage des chantiers qui attendent leur financement.
 - À la fin d’une recherche, les stocks de toutes les colonies sont intégrés jusqu’à son échéance avec les niveaux précédents. À échéance égale, les chantiers actifs d’identifiant inférieur sont réglés avant le changement technologique. La production suivante et les chantiers en attente utilisent les nouveaux rendements.
 - Le niveau de recherche appartient à l’univers. Le coût est débité dans la colonie de départ. Le Worker fixe l’échéance lors du lancement, traite les reprises et rembourse la colonie d’origine à l’annulation.
+- Le Worker applique le fret et la création de colonies à la date d’arrivée, après intégration des stocks à cette date. Une modification de stock recalcule la prochaine date de financement. Le retour réutilise le même événement et son identifiant.
 - Chaque colonie a un curseur de production. Une résolution en arrière-plan charge les colonies concernées, règle leur économie par segments jusqu’à l’échéance, puis conserve l’état. Le snapshot REST rattrape le stock des colonies qu’il affiche.
 - L’horloge, les stocks, les niveaux et les événements sont modifiés dans la même transaction. Une annulation exige l’identifiant du chantier actif. Une construction exige le niveau proposé à la lecture.
 - Le snapshot expose le début du chantier actif. Le moteur le déduit de l’échéance et de la durée définie par les règles de la partie, avec le niveau d’atelier avant la fin du chantier. Le client utilise cette date et l’horloge simulée pour afficher la progression.
@@ -49,6 +50,9 @@ Le calculateur de coûts utilise les définitions du registre avant l’arrondi 
 | `POST /api/universes/{id}/cancelQueued` | Retrait d’un ordre en attente. |
 | `POST /api/universes/{id}/research` | Lance une étude avec `colony`, `technology` et le niveau `level` indiqué par l’offre. |
 | `POST /api/universes/{id}/cancelResearch` | Annule la recherche active à partir de `colony` et de l’identifiant `event`. |
+| `POST /api/universes/{id}/buildShips` | Réserve un lot avec `colony`, `ship`, `quantity` et un identifiant unique `command`. |
+| `POST /api/universes/{id}/launchFleet` | Envoie une flotte avec `colony`, `mission`, `destination`, `ships`, `cargo` et `command`. Le fret est un triplet de chaînes entières. |
+| `POST /api/universes/{id}/cancelShips`, `/recallFleet` | Annule un lot ou rappelle une flotte à l’aller, en indiquant `colony` et `event`. |
 | `GET /api/universes/{id}/galaxy/{galaxy}/{system}` | Positions et colonies d’un système, dans les limites fixées par l’univers. |
 | `POST /api/universes/{id}/clock`, `/advance` | Pause, reprise, accélération temporaire et avance simulée. |
 | `WS /api/events` | Émet `universe.changed` avec l’identifiant de la partie. Le client relit l’état par REST. |
@@ -56,5 +60,7 @@ Le calculateur de coûts utilise les définitions du registre avant l’arrondi 
 Fastify écoute sur `127.0.0.1` et vérifie l’hôte et l’origine. La fermeture contrôlée attend la fin des écritures et sauvegarde les ancres temporelles. Un verrou fichier empêche deux processus de simulation ou une restauration simultanée sur la même base. Les sauvegardes utilisent l’API native de copie SQLite.
 
 Le client applique un motif hachuré commun aux contrôles désactivés et aux vignettes de galerie marquées `data-unavailable`. Les vignettes restent consultables et exposent le motif du blocage dans leur description accessible.
+
+Les identifiants de commande pour les lots et les départs sont propres à un univers. Un rejeu renvoie le snapshot courant en conservant la première exécution de l’identifiant.
 
 La stratégie de packaging Electron est consignée dans [docs/packaging.md](docs/packaging.md).

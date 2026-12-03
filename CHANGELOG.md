@@ -1,5 +1,11 @@
 # Historique
 
+## Chantier spatial et flotte v1
+
+- Chantier constructible et trois vaisseaux civils illustrés. File de dix lots prépayés par colonie, avec progression, annulation et remboursement.
+- Flotte à quai, plan de vol depuis la galaxie, coût en volatils, fret, créneaux, rappel et journal des missions.
+- Reconnaissance, transport, stationnement et fondation d’avant-postes. Migration des parties existantes et règlement hors ligne par le Worker.
+
 ## Libellés et direction artistique
 
 - Noms fonctionnels et rôle visible sur les vignettes des bâtiments et des recherches. Les débouchés futurs sont signalés dans la galerie de recherche.

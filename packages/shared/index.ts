@@ -1,5 +1,6 @@
 export const MAX_MS = Number.MAX_SAFE_INTEGER;
-export const ACTIONS = ["build", "demolish", "cancel", "cancelQueued", "production", "research", "cancelResearch", "clock", "advance"] as const;
+export const ACTIONS = ["build", "demolish", "cancel", "cancelQueued", "production", "research", "cancelResearch",
+  "buildShips", "cancelShips", "launchFleet", "recallFleet", "clock", "advance"] as const;
 export const CONSTRUCTION_LIMIT = 10;
 export type ConstructionOperation = "build" | "demolish";
 export type Action = typeof ACTIONS[number];
@@ -81,6 +82,23 @@ export type ResearchJob = {
   level: number; cost: string[]; status: Job["status"]; resolved_ms: number | null;
 };
 export type ResearchPayload = Pick<ResearchJob, "technology" | "level" | "start_ms" | "cost">;
+export type Coordinates = {galaxy: number; system: number; position: number};
+export type Ship = {
+  id: string; name: string; role: string; description: string; baseCosts: Triple<number>;
+  yard: number; requires: Record<string, number>; seconds: number; propulsion: "combustion" | "impulse";
+  speed: number; fuel: number; cargo: number;
+};
+export type ShipOffer = Ship & {cost: string[]; unit_ms: number | null; reason: string | null};
+export type ShipBatch = {
+  ship: string; quantity: number; cost: string[]; start_ms: number; duration_ms: number;
+};
+export type ShipOrder = ShipBatch & Pick<Job, "id" | "due_ms">;
+export type FleetMission = "survey" | "transport" | "deploy" | "settle";
+export type FleetFlight = {
+  mission: FleetMission; destination: Coordinates; ships: Record<string, number>; cargo: string[]; fuel: string;
+  start_ms: number; leg_ms: number; phase: "outbound" | "returning"; result: string | null;
+};
+export type FleetMovement = FleetFlight & Pick<Job, "id" | "due_ms" | "status" | "resolved_ms"> & {colony_id: number};
 export interface QueuedJob {
   id: number; building: string; level: number; cost: string[]; operation: ConstructionOperation;
   start_ms: number | null; due_ms: number | null; warning: string | null;
@@ -98,10 +116,12 @@ export interface Colony {
   buildings: Offer[]; construction: (Job & {start_ms: number}) | null;
   queued: QueuedJob[]; construction_total: string[]; history: Job[];
   research_offers: ResearchOffer[];
+  ship_offers: ShipOffer[]; ship_orders: ShipOrder[]; ships: Record<string, string>;
 }
 export interface Snapshot {
   universe: World; colonies: Colony[];
   research: {version: number; levels: Record<string, number>; active: ResearchJob | null; history: ResearchJob[]};
+  fleet: {version: number; limit: number; active: FleetMovement[]; history: FleetMovement[]};
 }
 export interface Asset {
   id: string; name: string; file: string; optimized: string; thumbnail: string;

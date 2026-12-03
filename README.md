@@ -9,7 +9,8 @@ Jeu de stratégie spatiale solo en français. Établissez une colonie, gérez se
 3. Lancez `START.bat`. Le jeu s’ouvre sur [127.0.0.1:8765](http://127.0.0.1:8765).
 4. Créez un univers avec **Classique ×1** ou **Hubble FR**. Dans **Ressources**, sélectionnez une vignette pour ouvrir sa fiche agrandie et lancer un chantier. **Installations** et **Rendements** utilisent la même galerie pour les équipements de soutien et les réglages des bâtiments actifs. Le **Journal** conserve les chantiers terminés ou annulés.
 5. Construisez le **Laboratoire de recherche** dans **Installations**, puis ouvrez **Recherche**. L’Optique laser est accessible au niveau 1 sans volatils. Les fiches donnent le coût, le délai et les prérequis. Une seule recherche peut avancer à la fois dans un univers.
-5. Lancez `STOP.bat` pour enregistrer l’horloge et arrêter le serveur proprement.
+6. Après avoir construit l’Atelier de construction, construisez le **Chantier spatial** dans **Installations**. Fabriquez un **Éclaireur orbital**, puis lancez une reconnaissance depuis **Flotte**. Les départs consomment des volatils. La **Galaxie** permet de préremplir une destination.
+7. Lancez `STOP.bat` pour enregistrer l’horloge et arrêter le serveur proprement.
 
 Après installation, Node.js et un navigateur suffisent. Fastify sert l’interface compilée et SQLite est intégré à Node.js. Le jeu fonctionne hors connexion.
 

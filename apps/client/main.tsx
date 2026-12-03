@@ -1,13 +1,14 @@
 import { createRoot } from "react-dom/client";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CONSTRUCTION_LIMIT, type Action, type Asset, type BuildingEffect, type Colony, type GalaxySystem,
-  type Offer, type ResearchOffer, type Snapshot, type World, type WorldSummary } from "../../packages/shared/index.js";
+import { CONSTRUCTION_LIMIT, MAX_MS, type Action, type Asset, type BuildingEffect, type Colony, type GalaxySystem,
+  type Coordinates, type FleetMission, type Offer, type ResearchOffer, type Snapshot, type World, type WorldSummary } from "../../packages/shared/index.js";
+import { fleetV1, flightMetrics, missionNames } from "../../packages/game-data/fleet.js";
 import { serverFactors, universePresets, type PresetId } from "../../packages/game-data/universe-presets.js";
 import { compactAmount, exactAmount as qty } from "./amount.js";
 import "./style.css";
 
 const number = new Intl.NumberFormat("fr-FR");
-const coords = (colony: Colony) => `${colony.galaxy} : ${colony.system} : ${colony.position}`;
+const coords = ({galaxy, system, position}: Coordinates) => `${galaxy} : ${system} : ${position}`;
 const resources = ["alloy", "silica", "volatiles"] as const;
 const resourceNames = {alloy: "Alliage", silica: "Silice", volatiles: "Volatils", energy: "Énergie"};
 const modifiers = {
@@ -21,10 +22,11 @@ const dimensions = [["galaxies", "Galaxies", 9, 1, 99], ["systems", "Systèmes p
   ["offline_limit_hours", "Plafond hors ligne (h)", "", 1, 8760]] as const;
 const links = [
   ["overview", "◈", "Vue orbitale"], ["industry", "▥", "Ressources"], ["facilities", "⌂", "Installations"],
-  ["production", "≡", "Rendements"], ["research", "⌬", "Recherche"], ["galaxy", "✧", "Galaxie"], ["journal", "≋", "Journal"],
+  ["production", "≡", "Rendements"], ["research", "⌬", "Recherche"], ["shipyard", "▤", "Chantier spatial"],
+  ["fleet", "➤", "Flotte"], ["galaxy", "✧", "Galaxie"], ["journal", "≋", "Journal"],
   ["admin", "⌁", "Console"], ["setup", "+", "Nouvel univers"],
 ] as const;
-type Send = (action: Action, data: Record<string, unknown>) => void;
+type Send = (action: Action, data: Record<string, unknown>) => Promise<boolean>;
 const serverFactorKeys = Object.keys(serverFactors) as (keyof typeof serverFactors)[];
 
 function Multipliers({values}: {values: Record<keyof typeof serverFactors, string>}) {
@@ -210,6 +212,10 @@ function Overview({snapshot, colony, art, sampled, send}: {
       <p className="detail">Les coefficients de flotte et de carburant sont enregistrés pour les systèmes à venir.</p>
     </section>
     {snapshot.research.active && <ResearchProgress snapshot={snapshot} now={now} />}
+    {(colony.ship_orders.length > 0 || snapshot.fleet.active.length > 0) && <section className="panel inset fleet-heading">
+      {colony.ship_orders.length > 0 && <a href="#shipyard">Lots en fabrication · {colony.ship_orders.length}</a>}
+      {snapshot.fleet.active.length > 0 && <a href="#fleet">Flottes en vol · {snapshot.fleet.active.length}</a>}
+    </section>}
     <Queue colony={colony} now={now} send={send} showResourceLink />
   </>;
 }
@@ -505,7 +511,9 @@ function PlanetPanel({colonies, active, art, choose}: {
   </aside>;
 }
 
-function GalaxyView({world, colony, art, select}: {world: World; colony: Colony; art: Asset[]; select: (id: number) => void}) {
+function GalaxyView({world, colony, art, select, plot}: {
+  world: World; colony: Colony; art: Asset[]; select: (id: number) => void; plot: (destination: Coordinates) => void;
+}) {
   const [address, setAddress] = useState({galaxy: colony.galaxy, system: colony.system});
   const [galaxyText, setGalaxyText] = useState(String(address.galaxy));
   const [systemText, setSystemText] = useState(String(address.system));
@@ -556,16 +564,188 @@ function GalaxyView({world, colony, art, select}: {world: World; colony: Colony;
   <section className="panel">
     <h2>Système [{address.galaxy} : {address.system}]</h2>
     {error ? <p className="inset" role="alert">{error}</p> : !result ? <p className="inset">Chargement…</p> :
-      <table className="galaxy-table"><thead><tr><th>Position</th><th>Planète</th><th>État</th></tr></thead>
+      <table className="galaxy-table"><thead><tr><th>Position</th><th>Planète</th><th>État</th><th>Navigation</th></tr></thead>
         <tbody>{Array.from({length: result.positions}, (_, index) => {
           const position = index + 1;
           const occupied = result.colonies.find(item => item.position === position);
           return <tr key={position}><th scope="row">{position}</th><td>
             {occupied ? <button className="galaxy-planet" onClick={() => select(occupied.id)}>
               <span className="planet-orb"><Picture art={art} id="aster" /></span>{occupied.name}</button> : "—"}</td>
-            <td>{occupied ? "Votre colonie" : "Position libre"}</td></tr>;
+            <td>{occupied ? "Votre colonie" : "Position libre"}</td>
+            <td>{occupied?.id !== colony.id && <button className="quiet" type="button" aria-label={`Tracer une route vers la position ${position}`}
+              onClick={() => plot({...address, position})}>Tracer une route</button>}</td></tr>;
         })}</tbody></table>}
   </section></>;
+}
+
+type FleetViewProps = {snapshot: Snapshot; colony: Colony; sampled: number; send: Send; busy: boolean};
+
+function ShipyardView({snapshot, colony, art, sampled, send, busy}: FleetViewProps & {art: Asset[]}) {
+  const [selected, select] = useState(colony.ship_offers[0].id);
+  const [quantity, setQuantity] = useState(1);
+  const {ship_offers: offers, ship_orders: orders} = colony;
+  const ship = offers.find(item => item.id === selected)!;
+  const yard = colony.levels.shipyard ?? 0;
+  const now = useSimulatedTime(snapshot.universe, sampled, Boolean(orders.length));
+  const validQuantity = Number.isInteger(quantity) && quantity > 0 && quantity <= fleetV1.batchLimit;
+  const costs = ship.cost.map(value => String(BigInt(value) * BigInt(validQuantity ? quantity : 0)));
+  const affordable = costs.every((value, index) => BigInt(value) <= BigInt(colony.stocks[index]));
+  const end = (orders.at(-1)?.due_ms ?? now) + (ship.unit_ms ?? 0) * quantity;
+  const block = ship.reason ?? (!affordable ? "Réserves insuffisantes pour ce lot." : null);
+  return <div className="fleet-page">
+    <header className="fleet-heading"><h1>Chantier spatial</h1>
+      <a href="#facilities">{yard ? `Installations · Niveau ${yard}` : "Construire le chantier dans Installations ↗"}</a>
+    </header>
+    <section className="panel building-stage fleet-catalog">
+      <div className="building-portrait"><Picture art={art} id={ship.id} type="optimized" /></div>
+      <div className="inset">
+        <h2>{ship.name}</h2><p>{ship.description}</p>
+        <p>Soute {qty(ship.cargo.toString())} · Vitesse {ship.speed} · Carburant {ship.fuel}</p>
+        <p>Chantier spatial niv. {ship.yard}{Object.entries(ship.requires).map(([id, level]) =>
+          ` · ${colony.research_offers.find(item => item.id === id)?.name} niv. ${level}`)}</p>
+        <form className="fleet-fields" onSubmit={event => {
+          event.preventDefault();
+          send("buildShips", {colony: colony.id, ship: ship.id, quantity});
+        }}>
+          <label>Quantité<input type="number" min={1} max={fleetV1.batchLimit} value={quantity || ""}
+            required onChange={event => setQuantity(Number(event.target.value))} /></label>
+          <div><Cost values={costs} label="Coût du lot" />
+            {ship.unit_ms && validQuantity ? <small>Durée du lot {duration(ship.unit_ms * quantity)}</small> : null}</div>
+          <button disabled={busy || Boolean(block) || !validQuantity || !Number.isSafeInteger(end)}>Fabriquer le lot</button>
+        </form>
+        {block && <p className="muted">{block}</p>}
+      </div>
+    </section>
+    <div className="building-tiles" aria-label="Catalogue de vaisseaux">{offers.map(item => <button key={item.id} type="button"
+      className="building-tile" aria-pressed={selected === item.id} data-unavailable={item.reason ? "" : undefined}
+      title={item.reason ?? undefined} onClick={() => select(item.id)}>
+      <Picture art={art} id={item.id} /><TileLabel name={item.name} role={item.role} />
+    </button>)}</div>
+    <section className="panel inset"><h2>File de fabrication</h2>
+      {orders.length ? <ol className="fleet-list">{orders.map((order, index) => <li key={order.id}>
+        <div><strong>{order.quantity} × {offers.find(item => item.id === order.ship)?.name}</strong>
+          <small>{index ? "En attente" : "En fabrication"} · {duration(order.due_ms - now)} avant livraison</small></div>
+        {!index && <progress aria-label="Progression du lot" max={order.duration_ms}
+          value={Math.min(order.duration_ms, Math.max(0, now - order.start_ms))} />}
+        <button type="button" className="quiet" disabled={busy} onClick={() => send("cancelShips", {colony: colony.id, event: order.id})}>
+          Annuler le lot
+        </button>
+      </li>)}</ol> : <p>Aucun lot en fabrication.</p>}
+    </section>
+  </div>;
+}
+
+function FleetView({snapshot, colony, sampled, send, busy, initialTarget}: FleetViewProps & {initialTarget?: Coordinates}) {
+  const {universe: world, fleet} = snapshot;
+  const [mission, setMission] = useState<FleetMission>("survey");
+  const [target, setTarget] = useState<Coordinates>(() => initialTarget ?? {galaxy: colony.galaxy, system: colony.system,
+    position: colony.position % world.settings.positions + 1});
+  const [destinationId, setDestinationId] = useState(0);
+  const [ships, setShips] = useState<Record<string, number>>({});
+  const [cargo, setCargo] = useState(["0", "0", "0"]);
+  const now = useSimulatedTime(world, sampled, Boolean(fleet.active.length));
+  const shipping = mission === "transport" || mission === "deploy";
+  const otherColonies = snapshot.colonies.filter(site => site.id !== colony.id);
+  const destinationColony = otherColonies.find(site => site.id === destinationId) ?? otherColonies[0];
+  const destination = shipping ? destinationColony : target;
+  const validDestination = Boolean(destination && coords(destination) !== coords(colony)
+    && destination.galaxy >= 1 && destination.galaxy <= world.settings.galaxies
+    && destination.system >= 1 && destination.system <= world.settings.systems
+    && destination.position >= 1 && destination.position <= world.settings.positions);
+  const validShips = Object.entries(ships).every(([id, count]) => Number.isInteger(count) && count >= 0
+    && count <= fleetV1.batchLimit && BigInt(count) <= BigInt(colony.ships[id] ?? "0"));
+  const manifest = shipping ? cargo.map(value => value || "0") : ["0", "0", "0"];
+  const validCargo = manifest.every(value => /^\d{1,30}$/.test(value));
+  const freight = validCargo ? manifest.reduce((sum, value) => sum + BigInt(value), 0n) : 0n;
+  const metrics = validShips && validDestination && destination
+    ? flightMetrics(colony, destination, colony.ship_offers, ships, snapshot.research.levels, world.settings) : null;
+  const fuel = metrics ? metrics.fuel * 2n : 0n;
+  let blocked: string | null = null;
+  if (!validDestination) blocked = "Choisissez une destination valide.";
+  else if (!validShips) blocked = "Vérifiez les vaisseaux disponibles à quai.";
+  else if (!metrics) blocked = "Sélectionnez des vaisseaux.";
+  else if (mission === "survey" && !ships.scout) blocked = "Ajoutez un éclaireur orbital.";
+  else if (mission === "settle" && ships.settler !== 1) blocked = "Ajoutez exactement un vaisseau de colonisation.";
+  else if (mission === "settle" && snapshot.colonies.some(site => coords(site) === coords(target))) blocked = "Cette position est occupée.";
+  else if (!validCargo || freight > metrics.capacity) blocked = "Vérifiez les quantités et la capacité de soute.";
+  else if (mission === "transport" && !freight) blocked = "Chargez du fret.";
+  else if (manifest.some((value, index) => BigInt(value) + (index === 2 ? fuel : 0n) > BigInt(colony.stocks[index]))) {
+    blocked = "Réserves insuffisantes pour le fret et le carburant.";
+  } else if (metrics.leg * 2n > BigInt(MAX_MS - now)) blocked = "Le retour dépasse la plage de l’horloge.";
+  else if (fleet.active.length >= fleet.limit) blocked = "Tous les créneaux de flotte sont occupés.";
+  return <div className="fleet-page"><header className="fleet-heading"><h1>Flotte</h1>
+    <a href="#shipyard">Ouvrir le chantier spatial ↗</a></header>
+    <div className="fleet-columns"><section className="panel inset"><h2>Préparer un départ</h2>
+      <form className="flight-form" onSubmit={async event => {
+        event.preventDefault();
+        if (blocked || !destination) return;
+        const launched = await send("launchFleet", {colony: colony.id, mission,
+          destination: {galaxy: destination.galaxy, system: destination.system, position: destination.position},
+          ships: Object.fromEntries(Object.entries(ships).filter(([, count]) => count > 0)), cargo: manifest});
+        if (launched) {
+          setShips({});
+          setCargo(["0", "0", "0"]);
+        }
+      }}>
+        <label>Mission<select value={mission} onChange={event => setMission(event.target.value as FleetMission)}>
+          {Object.entries(missionNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select></label>
+        {shipping ? <label>Colonie de destination<select value={destinationColony?.id ?? ""} onChange={event => setDestinationId(Number(event.target.value))}>
+          {!otherColonies.length && <option value="">Aucune autre colonie</option>}
+          {otherColonies.map(site => <option key={site.id} value={site.id}>{site.name} [{coords(site)}]</option>)}
+        </select></label> : <fieldset><legend>Destination</legend><div className="fleet-fields">
+          {([["galaxy", "Galaxie", world.settings.galaxies], ["system", "Système", world.settings.systems],
+            ["position", "Position", world.settings.positions]] as const).map(([key, label, max]) =>
+            <label key={key}>{label}<input type="number" min={1} max={max} required value={target[key] || ""}
+              onChange={event => setTarget({...target, [key]: Number(event.target.value)})} /></label>)}
+        </div></fieldset>}
+        <fieldset><legend>Vaisseaux à quai · {colony.name}</legend><div className="fleet-fields">
+          {colony.ship_offers.map(ship => {
+            const count = BigInt(colony.ships[ship.id] ?? "0");
+            const max = count > BigInt(fleetV1.batchLimit) ? fleetV1.batchLimit : Number(count);
+            return <label key={ship.id}>{ship.name}<small>{qty(count)} à quai</small>
+              <input aria-label={ship.name} type="number" min={0} max={max} disabled={!max || busy} value={ships[ship.id] ?? 0}
+                onChange={event => setShips({...ships, [ship.id]: Number(event.target.value)})} /></label>;
+          })}
+        </div></fieldset>
+        {shipping && <fieldset><legend>Fret à charger</legend><div className="fleet-fields">
+          {resources.map((resource, index) => <label key={resource}>{resourceNames[resource]}
+            <input inputMode="numeric" pattern="[0-9]*" maxLength={30} disabled={busy} value={cargo[index]}
+              onChange={event => setCargo(cargo.map((value, i) => i === index ? event.target.value : value))} /></label>)}
+        </div></fieldset>}
+        <p className="muted">{mission === "survey" ? "Embarquez au moins un éclaireur orbital."
+          : mission === "settle" ? "Envoyez un vaisseau de colonisation vers une position libre."
+          : mission === "deploy" ? "Les vaisseaux et le fret rejoignent la colonie de destination."
+          : "Le fret est livré à l’arrivée. Les vaisseaux reviennent au départ."}</p>
+        {metrics && <dl className="telemetry fleet-metrics">
+          <div><dt>Distance</dt><dd>{qty(String(metrics.distance))}</dd></div>
+          <div><dt>Trajet aller</dt><dd>{metrics.leg <= BigInt(MAX_MS) ? duration(Number(metrics.leg)) : "Hors plage"}</dd></div>
+          <div><dt>Fret / soute</dt><dd>{qty(freight)} / {qty(metrics.capacity)}</dd></div>
+          <div><dt>Volatils à réserver</dt><dd>{qty(fuel)}</dd></div>
+        </dl>}
+        {blocked && <small className="muted">{blocked}</small>}
+        <button disabled={busy || Boolean(blocked)}>Lancer la flotte</button>
+      </form>
+    </section>
+    <section className="panel inset"><h2>Mouvements</h2>
+      <p>{fleet.active.length} / {fleet.limit} créneaux occupés</p>
+      {fleet.active.length ? <ul className="fleet-list">{fleet.active.map(flight => <li key={flight.id}>
+        <div><strong>{missionNames[flight.mission]} · [{coords(flight.destination)}]</strong>
+          <small>{snapshot.colonies.find(site => site.id === flight.colony_id)?.name} · {flight.phase === "outbound" ? "Aller" : "Retour"}
+            {" · "}{duration(flight.due_ms - now)}</small>
+          <small>{Object.entries(flight.ships).map(([id, quantity]) =>
+            `${quantity} × ${colony.ship_offers.find(ship => ship.id === id)?.name}`).join(" · ")}</small>
+          {flight.cargo.some(value => value !== "0") && <Cost values={flight.cargo} label="Fret embarqué" />}
+          {flight.result && <small>{flight.result}</small>}</div>
+        {flight.phase === "outbound" && <button type="button" className="quiet" disabled={busy}
+          onClick={() => send("recallFleet", {colony: flight.colony_id, event: flight.id})}>Rappeler</button>}
+      </li>)}</ul> : <p>Aucun mouvement en cours.</p>}
+      <h2>Dernières missions</h2>
+      {fleet.history.length ? <ul className="fleet-list">{fleet.history.map(flight => <li key={flight.id}>
+        <div><strong>{missionNames[flight.mission]} · [{coords(flight.destination)}]</strong><small>{flight.result}</small></div>
+      </li>)}</ul> : <p>Aucune mission terminée.</p>}
+    </section></div>
+  </div>;
 }
 
 function ProductionView({world, colony, art, send, sampled}: {world: World; colony: Colony; art: Asset[]; send: Send; sampled: number}) {
@@ -679,6 +859,8 @@ function App() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [activeColony, setActiveColony] = useState<number>();
+  const [plotted, setPlotted] = useState<{world: number; colony: number; target: Coordinates}>();
+  const retryCommand = useRef<{key: string; id: string}>(undefined);
   const revision = useRef(0);
   const changing = useRef(false);
   const snapshotForWorld = snapshot?.state.universe.id === selected ? snapshot : undefined;
@@ -746,7 +928,7 @@ function App() {
   }, [selected, refresh]);
 
   async function mutate(action: Action | "create", data: Record<string, unknown>) {
-    if (changing.current) return;
+    if (changing.current) return false;
     changing.current = true;
     ++revision.current;
     setBusy(true);
@@ -761,12 +943,21 @@ function App() {
         localStorage.setItem("perigee-universe", String(id));
         location.hash = "overview";
       } else {
-        store(await api<Snapshot>(`/${selected}/${action}`, data));
+        if (action === "buildShips" || action === "launchFleet") {
+          const key = JSON.stringify([selected, action, data]);
+          if (retryCommand.current?.key !== key) retryCommand.current = {key, id: crypto.randomUUID()};
+          store(await api<Snapshot>(`/${selected}/${action}`, {...data, command: retryCommand.current.id}));
+          retryCommand.current = undefined;
+        } else store(await api<Snapshot>(`/${selected}/${action}`, data));
       }
-    } catch (problem) { setError((problem as Error).message); }
+      return true;
+    } catch (problem) {
+      setError((problem as Error).message);
+      return false;
+    }
     finally { changing.current = false; setBusy(false); }
   }
-  const send: Send = (action, data) => {if (selected) void mutate(action, data);};
+  const send: Send = (action, data) => selected ? mutate(action, data) : Promise.resolve(false);
   const loading = selected === null || (selected > 0 && !state && !error);
 
   const chooseColony = (id: number) => {
@@ -805,7 +996,11 @@ function App() {
           page === "overview" ? <Overview snapshot={state} colony={colony} art={art} sampled={sampled} send={send} /> :
           page === "journal" ? <Journal colony={colony} /> :
           page === "admin" ? <Admin snapshot={state} send={send} /> :
-          page === "galaxy" ? <GalaxyView key={state.universe.id} world={state.universe} colony={colony} art={art} select={chooseColony} /> :
+          page === "galaxy" ? <GalaxyView key={state.universe.id} world={state.universe} colony={colony} art={art} select={chooseColony}
+            plot={target => {setPlotted({world: state.universe.id, colony: colony.id, target}); location.hash = "fleet";}} /> :
+          page === "shipyard" ? <ShipyardView key={colony.id} snapshot={state} colony={colony} sampled={sampled} art={art} send={send} busy={busy} /> :
+          page === "fleet" ? <FleetView key={colony.id} snapshot={state} colony={colony} sampled={sampled} send={send} busy={busy}
+            initialTarget={plotted?.world === state.universe.id && plotted.colony === colony.id ? plotted.target : undefined} /> :
           page === "production" ? <ProductionView key={colony.id} world={state.universe} colony={colony} art={art} send={send} sampled={sampled} /> :
           page === "research" ? <ResearchView key={state.universe.id} snapshot={state} colony={colony}
             art={art} sampled={sampled} send={send} busy={busy} /> :

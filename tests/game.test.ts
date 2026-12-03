@@ -281,6 +281,8 @@ describe("simulation et SQLite", () => {
     try {
       expect(migrated.state(1).colonies[0].stocks[0]).toBe("440");
       expect(migrated.state(1).research).toEqual({version: 1, levels: {}, active: null, history: []});
+      expect(migrated.state(1).fleet).toEqual({version: 1, limit: 2, active: [], history: []});
+      expect(migrated.state(1).colonies[0].ships).toEqual({});
       expect(migrated.database.db.select().from(colonies).get()?.stocks[0]).toBe("881/2");
       expect(migrated.database.db.select().from(colonies).get()?.last_ms).toBe(36_000);
       wall += 50_000;

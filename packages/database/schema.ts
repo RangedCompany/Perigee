@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { ConstructionOperation, Job, Mode, ResearchPayload, Settings } from "../shared/index.js";
+import type { ConstructionOperation, FleetFlight, Job, Mode, ResearchPayload, Settings, ShipBatch } from "../shared/index.js";
 
 export const universes = sqliteTable("universe", {
   id: integer().primaryKey(),
@@ -14,6 +14,7 @@ export const universes = sqliteTable("universe", {
   paused: integer({mode: "boolean"}).notNull().default(false),
   research_version: integer().notNull().default(1),
   research_levels: text({mode: "json"}).$type<Record<string, number>>().notNull().default({}),
+  fleet_version: integer().notNull().default(1),
 });
 
 export const colonies = sqliteTable("colony", {
@@ -31,6 +32,7 @@ export const colonies = sqliteTable("colony", {
   levels: text({mode: "json"}).$type<Record<string, number>>().notNull(),
   stocks: text({mode: "json"}).$type<string[]>().notNull(),
   percentages: text({mode: "json"}).$type<Record<string, number>>().notNull(),
+  ships: text({mode: "json"}).$type<Record<string, string>>().notNull().default({}),
 });
 
 export const constructionQueue = sqliteTable("construction_queue", {
@@ -46,7 +48,8 @@ export const events = sqliteTable("event", {
   colony_id: integer().notNull().references(() => colonies.id),
   due_ms: integer().notNull(),
   kind: text().notNull(),
-  payload: text({mode: "json"}).$type<Job["payload"] | ResearchPayload>().notNull(),
+  payload: text({mode: "json"}).$type<Job["payload"] | ResearchPayload | ShipBatch | FleetFlight>().notNull(),
+  command_id: text(),
   status: text().$type<Job["status"]>().notNull().default("pending"),
   resolved_ms: integer(),
 });

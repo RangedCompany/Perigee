@@ -33,3 +33,13 @@ La puissance nominale du réacteur est `30 × niveau × (21/20)^niveau`, modulé
 Chaque ressource coûte `plancher(coût de base × multiplicateur^(niveau − 1))`. La durée est calculée en millisecondes à partir de la somme des trois ressources. La formule est `plafond(3 600 000 × somme / (900 × (1 + niveaux de laboratoire cumulés) × vitesse générale × vitesse de recherche))`, avec un minimum de 1 000 ms.
 
 La Contrôle de la gravité a un coût de zéro en ressources. Elle demande une puissance nette de `plancher(180 000 × 2,6^(niveau − 1))` à l’instant du lancement.
+
+## Flotte v1
+
+- Prix du lot = coût unitaire fixe du modèle × quantité, pour chaque ressource.
+- Durée du lot = quantité × `plafond(durée unitaire de base / (niveau du chantier × vitesse générale × vitesse de construction × surcharge de vitesse du chantier × vitesse économique))`. La durée unitaire est en millisecondes. Les règles économiques v1 omettent le facteur économique.
+- Distance = `10 + 1 200 × |Δ galaxie| + 10 × |Δ système| + 2 × |Δ position|`. La navigation de la carte boucle aux limites. La distance de vol repose sur les écarts directs.
+- Vitesse de groupe = minimum des vitesses des modèles engagés. Chaque modèle reçoit `+10 %` de sa vitesse de base par niveau de sa propulsion. La durée d’une étape est `plafond(distance × 60 000 / (vitesse de groupe × vitesse générale × vitesse pacifique))`, avec un minimum de 1 000 ms.
+- Carburant par étape = `plafond(distance × somme(indice carburant × quantité) × coefficient de carburant / 20)`. Le départ débite deux étapes en volatils. Le fret occupe la somme des capacités de soute des vaisseaux engagés.
+
+La durée et le carburant sont calculés au départ et conservés dans la sauvegarde. Un transport livre des quantités entières, dans la limite de la place disponible calculée à partir du stock exact à l’arrivée.

@@ -17,4 +17,4 @@ Chaque phase livre un parcours jouable et des preuves de test. L’étude d’OG
 | 10 · Visuels | Illustrations originales par lots et validation directe dans le client | Rendu lisible avec et sans illustration. Déclinaisons locales générées depuis le manifeste. |
 | 11 · Validation | Profils de charge, reprises brutales, migrations, ergonomie et packaging | Mesurer performances et exactitude sur grands univers. Vérifier la réinstallation et la restauration Windows. |
 
-La première livraison rend jouables l’infrastructure et la boucle de construction de la colonie initiale. La suite directe consiste à étendre l’économie et à introduire la recherche avec ses propres prérequis, sa file et ses effets.
+La boucle de la colonie initiale comprend l’économie, la construction, la recherche et la fabrication de trois vaisseaux civils. La phase de navigation couvre les premiers avant-postes et les missions pacifiques. Les défenses, les structures lunaires et les missions de confrontation restent à développer.

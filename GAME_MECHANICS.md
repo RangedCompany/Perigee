@@ -35,3 +35,20 @@ Les niveaux bénéficient à tout l’univers. Une recherche peut avancer en par
 L’Optimisation de la fusion ajoute 6 % de puissance de fusion par niveau. L’Optimisation minière améliore la production des mines de 0,8 % en alliage, 0,5 % en silice et 0,4 % en volatils par niveau. La Démolition ionique réduit de 3 % les coûts de démolition par niveau jusqu’à 60 %.
 
 Le Réseau de laboratoires ajoute un laboratoire distant par niveau. Le réseau utilise les laboratoires les plus avancés parmi ceux qui atteignent le seuil de la recherche. Le Contrôle de la gravité exige une puissance nette locale au départ, après déduction de la consommation énergétique.
+
+## Chantier spatial et flotte
+
+Construisez le **Chantier spatial** dans **Installations** après l’Atelier de construction niveau 1. Le catalogue indique les prérequis, le coût et la durée du lot, la soute, la vitesse et la consommation de chaque vaisseau. L’Éclaireur orbital est accessible dès le niveau 1 du chantier. Le Cargo de transfert exige aussi la Propulsion chimique. La Cartographie stellaire et la Propulsion plasma donnent accès au Vaisseau de colonisation au niveau 2 du chantier.
+
+Chaque colonie peut réserver dix lots de 1 à 1 000 vaisseaux. Elle paie chaque lot à la commande et reçoit tous ses vaisseaux à l’échéance. L’annulation d’un lot rend son coût intégral et avance les lots suivants. Le niveau du chantier fixe le délai à la réservation. La fabrication, la construction et la recherche peuvent avancer en parallèle.
+
+**Flotte** affiche les vaisseaux à quai, les mouvements, les créneaux occupés et les douze dernières missions terminées. Une flotte peut emporter jusqu’à 1 000 vaisseaux de chaque modèle. Deux créneaux sont disponibles au départ. Chaque niveau de Planification de flotte en ajoute un, jusqu’à dix. Le départ réserve le fret et les volatils de l’aller-retour. Un rappel impose un trajet de retour proportionnel au temps déjà parcouru, avec un minimum d’une seconde. Le fret revient au départ et le carburant réservé reste consommé.
+
+| Mission | Résultat |
+|---|---|
+| Reconnaissance | Un éclaireur relève l’occupation de la position à l’arrivée. Le rapport reste consultable après son retour. |
+| Transport | La flotte livre le fret à une autre colonie du joueur et ramène l’excédent éventuel. |
+| Stationnement | La flotte rejoint l’inventaire de destination avec son fret. Si le stockage ne peut pas tout recevoir, la flotte et le fret repartent au départ. |
+| Colonisation | Un vaisseau devient un nouvel avant-poste à une position libre. Il apporte 150 alliages et 75 silices. Les escortes rentrent au départ. Si la position a été prise entre-temps, la flotte revient entière. |
+
+Un stationnement réussi ou une colonisation sans escorte restitue le carburant réservé au retour. Un rapport distingue l’arrivée du retour dans la liste des mouvements. Sélectionnez les avant-postes dans la liste Planètes. Le climat et le diamètre d’un avant-poste dépendent de la graine et de ses coordonnées.

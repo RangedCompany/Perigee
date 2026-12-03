@@ -12,26 +12,32 @@
 | Multiplicateurs | Préréglages Classique ×1 et Hubble FR, économie liée à la production et aux chantiers à partir de la v2, options locales indépendantes | Vérifiée |
 | Coûts | Coefficients v3 par bâtiment, devis et prix payés exacts, registres v1/v2 conservés | Testée |
 | Multiplicateurs | Recherche, trois catégories de flotte et carburant, valeurs configurables et sauvegardées | Vérifiée |
-| Paramètres futurs | Application des vitesses de flotte, carburant, formes de vie, nourriture, population, fret, expéditions, événements, bots et bonus | À implémenter |
+| Paramètres de flotte | Vitesse pacifique et consommation de carburant | Testée |
+| Paramètres futurs | Application des vitesses hostile et de maintien, formes de vie, nourriture, population, expéditions, événements, bots et bonus | À implémenter |
 | Paramètres futurs | Ressources et technologies initiales, circularité, protections, pillage, débris, réparation, lunes, colonisation, activation des systèmes | À implémenter |
 | Vue de commandement | Ressources, rendement énergétique, planète, coordonnées et télémétrie, file de chantier, historique et comptes à rebours | Vérifiée |
-| Vue de commandement | Sélection multi-planètes et lunes, mouvements et alertes de flotte, file d’unités | À implémenter |
+| Vue de commandement | Sélection multi-colonies, mouvements de flotte et accès à la file de fabrication | Vérifiée |
+| Vue de commandement | Sélection lunaire et alertes de flotte | À implémenter |
 | Économie | Production de base, industrie, rendement par bâtiment, position, température, modulation et plafonds de stockage | Testée |
 | Interface de développement | Galeries illustrées avec le rôle sur chaque vignette, fiche agrandie, progression des chantiers, construction rapide, gains et avertissement énergétique | Vérifiée |
 | Économie avancée | Réacteur de fusion et consommation de volatils, y compris à l’épuisement du stock | Testée |
 | Économie avancée | Génération orbitale, extraction auxiliaire, commerce et bonus d’empire | À implémenter |
 | Bâtiments | Prérequis, parcelles, file de dix, coût total, prévision des réserves et remboursement | Vérifiée |
 | Bâtiments | Trois bâtiments de stockage spécialisés, démolition par niveau dans la file et libération de parcelle | Vérifiée |
-| Bâtiments | Files multiples, installations scientifiques et militaires, extension de surface, structures lunaires | À implémenter |
+| Bâtiments | Chantier spatial, files indépendantes de construction, recherche et fabrication | Vérifiée |
+| Bâtiments | Installations militaires, extension de surface, structures lunaires | À implémenter |
 | Recherche | Laboratoire, registre de 16 technologies, arbre des prérequis, annulation et rattrapage, effets économiques et réseau de laboratoires | Vérifiée |
-| Recherche | Effets et débouchés de flotte, combat, colonisation, renseignement et expédition | À implémenter |
-| Vaisseaux | Registre de vaisseaux, production, structure, bouclier, armement, capacités, propulsion, consommation, rôles | À implémenter |
+| Recherche | Propulsion, créneaux de flotte et prérequis de colonisation | Testée |
+| Recherche | Effets et débouchés de combat, renseignement avancé et expédition | À implémenter |
+| Vaisseaux | Trois modèles originaux, fabrication par lots, inventaire, soute, propulsion, consommation et rôles | Vérifiée |
+| Vaisseaux | Modèles militaires, structure de combat, boucliers et armement | À implémenter |
 | Défenses | Batteries, boucliers, interception, construction, plafonds, réparation et débris | À implémenter |
 | Univers | Galaxie navigable, systèmes, positions libres et colonies sauvegardées | Vérifiée |
 | Univers | Joueurs actifs/inactifs, alliances, activités, protection et débris | À implémenter |
 | Lunes | Formation, diamètre, parcelles, construction, détection, porte et destruction | À implémenter |
-| Flottes | Transport, stationnement, attaque, opérations collectives, espionnage, colonisation, récupération, expédition, missions lunaires, rappel et retour | À implémenter |
-| Flottes | Distance, vitesse du groupe, propulsions, carburant, fret, emplacements, retour, événements intermédiaires | À implémenter |
+| Flottes | Reconnaissance orbitale, transport, stationnement, colonisation, rappel et retour | Testée |
+| Flottes | Distance, vitesse du groupe, propulsions, carburant, fret, créneaux et journal des missions | Vérifiée |
+| Flottes | Attaque, opérations collectives, espionnage, récupération, expédition, missions lunaires | À implémenter |
 | Combat | Tours, ciblage, armure, boucliers, attaques successives, explosions, tirs croisés, combat groupé, pertes, pillage, réparation, lune et journal | À implémenter |
 | Expéditions | Réserves, vaisseaux, récompenses virtuelles, contacts hostiles, retards, accélérations et pertes | À implémenter |
 | Écosystèmes | Espèces originales, bâtiments, technologies, nourriture, démographie, expérience, découverte, paliers, choix et bonus | À implémenter |
@@ -45,6 +51,7 @@
 | Art | Manifeste, placeholders, destinations, prompts et préparation WebP | Testée |
 | Art | Neuf illustrations originales de bâtiments générées et intégrées | Vérifiée |
 | Art | Illustrations originales du laboratoire et des 16 technologies | Implémentée |
+| Art | Illustrations originales du chantier spatial et des trois vaisseaux | Vérifiée |
 | Performance | Worker SQLite et rattrapage, un réveil partagé, curseur de production par colonie | Testée |
 | Performance | Galaxie multi-milliers de joueurs, combats et IA dans des Workers de calcul, pagination des vues | À implémenter |
 | Packaging | Lancement Windows et préparation Electron | Documentée |
