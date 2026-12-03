@@ -300,7 +300,7 @@ export class Game {
     }
     const {cursor, queued} = this.plan(world, colony, rules, pending);
     if (queued.length + Number(Boolean(pending)) >= CONSTRUCTION_LIMIT) throw new GameError("La file est pleine.");
-    if (action === "build" && building.legacy) throw new GameError("Ce bastion a été remplacé par trois bâtiments spécialisés.");
+    if (action === "build" && building.legacy) throw new GameError("Ce dépôt a été remplacé par trois bâtiments spécialisés.");
     const offer = quote(rules, world.settings, colony, cursor, building, action);
     if (data.level !== offer.level) throw new GameError("Le niveau a changé. Actualisez la fiche.");
     if (offer.reason) throw new GameError(offer.reason);
@@ -343,7 +343,7 @@ export class Game {
       addEffect("consumption", "volatiles", after.nominalFuel.floor() - baseline.nominalFuel.floor());
       const gap = after.demand.subtract(after.generated);
       const oldGap = baseline.demand.subtract(baseline.generated);
-      const reason = full ? "La file est pleine." : entry.legacy ? "Bastion polyvalent hérité." : offer.reason;
+      const reason = full ? "La file est pleine." : entry.legacy ? "Dépôt polyvalent hérité." : offer.reason;
       return {...entry, next_level: offer.level, cost: offer.cost.map(String),
         duration_ms: offer.duration > BigInt(MAX_MS) ? null : Number(offer.duration), reason,
         funding_warning: !reason && forecast.warning !== null,

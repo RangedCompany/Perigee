@@ -17,13 +17,13 @@
 | Vue de commandement | Ressources, rendement énergétique, planète, coordonnées et télémétrie, file de chantier, historique et comptes à rebours | Vérifiée |
 | Vue de commandement | Sélection multi-planètes et lunes, mouvements et alertes de flotte, file d’unités | À implémenter |
 | Économie | Production de base, industrie, rendement par bâtiment, position, température, modulation et plafonds de stockage | Testée |
-| Interface de développement | Galerie illustrée, fiche agrandie, progression sur les vignettes, construction rapide, bastions sous les mines, gains et avertissement énergétique | Vérifiée |
+| Interface de développement | Galeries illustrées avec le rôle sur chaque vignette, fiche agrandie, progression des chantiers, construction rapide, gains et avertissement énergétique | Vérifiée |
 | Économie avancée | Réacteur de fusion et consommation de volatils, y compris à l’épuisement du stock | Testée |
 | Économie avancée | Génération orbitale, extraction auxiliaire, commerce et bonus d’empire | À implémenter |
 | Bâtiments | Prérequis, parcelles, file de dix, coût total, prévision des réserves et remboursement | Vérifiée |
-| Bâtiments | Trois bastions spécialisés, démolition par niveau dans la file et libération de parcelle | Vérifiée |
+| Bâtiments | Trois bâtiments de stockage spécialisés, démolition par niveau dans la file et libération de parcelle | Vérifiée |
 | Bâtiments | Files multiples, installations scientifiques et militaires, extension de surface, structures lunaires | À implémenter |
-| Recherche | Institut, registre de 16 technologies, arbre des prérequis, annulation et rattrapage, effets économiques et réseau d’instituts | Vérifiée |
+| Recherche | Laboratoire, registre de 16 technologies, arbre des prérequis, annulation et rattrapage, effets économiques et réseau de laboratoires | Vérifiée |
 | Recherche | Effets et débouchés de flotte, combat, colonisation, renseignement et expédition | À implémenter |
 | Vaisseaux | Registre de vaisseaux, production, structure, bouclier, armement, capacités, propulsion, consommation, rôles | À implémenter |
 | Défenses | Batteries, boucliers, interception, construction, plafonds, réparation et débris | À implémenter |
@@ -44,7 +44,7 @@
 | Administration | Édition des paramètres, déclenchements, simulateur, inspection de décisions, file, erreurs, import/export et réinitialisation en interface | À implémenter |
 | Art | Manifeste, placeholders, destinations, prompts et préparation WebP | Testée |
 | Art | Neuf illustrations originales de bâtiments générées et intégrées | Vérifiée |
-| Art | Illustrations originales de l’institut et des 16 technologies | Implémentée |
+| Art | Illustrations originales du laboratoire et des 16 technologies | Implémentée |
 | Performance | Worker SQLite et rattrapage, un réveil partagé, curseur de production par colonie | Testée |
 | Performance | Galaxie multi-milliers de joueurs, combats et IA dans des Workers de calcul, pagination des vues | À implémenter |
 | Packaging | Lancement Windows et préparation Electron | Documentée |

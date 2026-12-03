@@ -292,7 +292,7 @@ describe("simulation et SQLite", () => {
     const world = create({research_speed: 4, economy_speed: 10});
     const {id} = colony(world);
     const command = {colony: id, technology: "optics", level: 1};
-    expect(() => game.state(world, "research", command)).toThrow(/Institut/);
+    expect(() => game.state(world, "research", command)).toThrow(/Laboratoire/);
     expect(game.state(world).research.levels).toEqual({});
     const lab = build(world, "institute").construction!;
     wall += lab.due_ms;

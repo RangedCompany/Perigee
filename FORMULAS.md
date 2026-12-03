@@ -14,7 +14,7 @@ Le [registre versionné](packages/game-data/index.ts) définit les règles de P�
 | Demande d’énergie | `somme(demande du bâtiment × niveau × rendement) × coefficient de demande`. | Le rendement demandé est un entier de 0 à 100 %, converti en fraction. |
 | Efficacité | `min(1, énergie produite / demande)`. | Demande nulle donne 1. L’efficacité s’applique à l’industrie. |
 | Production horaire | `(base de la colonie + industrie × efficacité) × G × vitesse économique × coefficient de la ressource`. | Les fractions restent exactes dans le moteur. Affichage à l’entier inférieur. |
-| Capacité | `plancher((base × 2^niveau_du_bastion_spécialisé + bonus_du_bastion_polyvalent) × coefficient_de_stockage)`. | La capacité de chaque ressource couvre au minimum le coût du prochain niveau de son propre bastion dans cette ressource. La production s’arrête au plafond. Le remboursement d’un chantier peut le dépasser. |
+| Capacité | `plancher((base × 2^niveau_du_stockage_spécialisé + bonus_du_stockage_polyvalent) × coefficient_de_stockage)`. | La capacité de chaque ressource couvre au minimum le coût du prochain niveau de son propre bâtiment de stockage dans cette ressource. La production s’arrête au plafond. Le remboursement d’un chantier peut le dépasser. |
 | Stock | `min(capacité, stock + taux horaire × durée_ms / 3 600 000)`. | Si le stock est déjà au-dessus du plafond, il est conservé. Chaque événement fixe une nouvelle borne d’intégration. |
 | Temps simulé | `temps courant + délai mural admissible × accélération temporaire + avance manuelle`. | Pause bloque le temps mural. L’avance manuelle fonctionne en pause. Le délai hors ligne est limité avant application de l’accélération. |
 
@@ -22,7 +22,7 @@ La fonderie coûte 95 alliages et 30 silices au niveau 1, puis 142 et 45 au nive
 
 La fiche affiche le gain nominal du prochain niveau, à rendement réglé et avec énergie suffisante. Si l’amélioration dégrade le bilan et le laisse en déficit, la fiche affiche le déficit total prévu, arrondi par excès au dixième. L’avertissement n’altère ni le prix ni la disponibilité du chantier.
 
-Une démolition vers le niveau `n` reprend la formule de coût au niveau cible, y compris l’exposant −1 pour revenir au niveau 0. Le Guidage ionique réduit le prix de 3 % par niveau avant l’arrondi, jusqu’à 60 %. La durée repose sur le niveau démonté.
+Une démolition vers le niveau `n` reprend la formule de coût au niveau cible, y compris l’exposant −1 pour revenir au niveau 0. Le Démolition ionique réduit le prix de 3 % par niveau avant l’arrondi, jusqu’à 60 %. La durée repose sur le niveau démonté.
 
 Le délai de remplissage est le plafond de `(capacité − stock exact) × 3 600 000 / production horaire` en millisecondes simulées. Il vaut zéro quand la réserve atteint le plafond. Un débit nul donne un délai indéterminé lorsque la réserve manque de ressources. Les taux de l’infobulle sont affichés jusqu’au millième.
 
@@ -30,6 +30,6 @@ La puissance nominale du réacteur est `30 × niveau × (21/20)^niveau`, modulé
 
 ## Recherche v1
 
-Chaque ressource coûte `plancher(coût de base × multiplicateur^(niveau − 1))`. La durée est calculée en millisecondes à partir de la somme des trois ressources. La formule est `plafond(3 600 000 × somme / (900 × (1 + niveaux d’institut cumulés) × vitesse générale × vitesse de recherche))`, avec un minimum de 1 000 ms.
+Chaque ressource coûte `plancher(coût de base × multiplicateur^(niveau − 1))`. La durée est calculée en millisecondes à partir de la somme des trois ressources. La formule est `plafond(3 600 000 × somme / (900 × (1 + niveaux de laboratoire cumulés) × vitesse générale × vitesse de recherche))`, avec un minimum de 1 000 ms.
 
-La Gravimétrie de rupture a un coût de zéro en ressources. Elle demande une puissance nette de `plancher(180 000 × 2,6^(niveau − 1))` à l’instant du lancement.
+La Contrôle de la gravité a un coût de zéro en ressources. Elle demande une puissance nette de `plancher(180 000 × 2,6^(niveau − 1))` à l’instant du lancement.

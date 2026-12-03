@@ -5,7 +5,7 @@ import { economy, HOUR, type EconomySite } from "../formulas/index.js";
 import { calculateCost } from "../formulas/cost.js";
 import { Fraction } from "../formulas/fraction.js";
 import type { Registry } from "../game-data/index.js";
-import { researchRegistry } from "../game-data/research.js";
+import { institute, researchRegistry } from "../game-data/research.js";
 import { GameError, integer, MAX_MS, type ResearchJob, type ResearchOffer, type Technology } from "../shared/index.js";
 
 type World = typeof universes.$inferSelect;
@@ -43,7 +43,7 @@ export function researchOffers(world: World, rules: Registry, site: Site, networ
   const localPower = economy(rules, world.settings, site, site.levels, site.percentages, site.stocks[2].numerator > 0n);
   const speed = Fraction.parse(world.settings.global_speed).multiply(Fraction.parse(world.settings.research_speed));
   return technologies.map((technology): ResearchOffer => {
-    const {id, name, group, description, outlook, instituteLevel, requires, costMultiplier, maxLevel} = technology;
+    const {id, name, role, group, description, outlook, instituteLevel, requires, costMultiplier, maxLevel} = technology;
     const level = (levels[id] ?? 0) + 1;
     const valid = level <= maxLevel;
     const cost = valid ? calculateCost(technology, level) : [0n, 0n, 0n];
@@ -56,14 +56,14 @@ export function researchOffers(world: World, rules: Registry, site: Site, networ
     let reason: string | null = null;
     if (!valid) reason = "Niveau maximal atteint.";
     else if (active) reason = "Une recherche est déjà en cours dans cet univers.";
-    else if (localLevel < instituteLevel) reason = `Institut des sciences niveau ${instituteLevel} requis.`;
+    else if (localLevel < instituteLevel) reason = `${institute.name} niveau ${instituteLevel} requis.`;
     else if (Object.entries(requires).some(([key, required]) => (levels[key] ?? 0) < required)) reason = "Prérequis incomplets.";
     else if (power > 0n && localPower.generated.subtract(localPower.demand).lessThan(new Fraction(power))) {
       reason = "Puissance nette insuffisante.";
     } else if (cost.some((value, index) => site.stocks[index].lessThan(new Fraction(value)))) {
       reason = "Réserves insuffisantes.";
     } else if (durationMs > BigInt(MAX_MS - world.simulated_ms)) reason = "L’échéance dépasse la plage de l’horloge.";
-    return {id, name, group, description, outlook, instituteLevel, requires, costMultiplier, maxLevel,
+    return {id, name, role, group, description, outlook, instituteLevel, requires, costMultiplier, maxLevel,
       level, cost: cost.map(String), power: String(power), lab_level, reason,
       duration_ms: valid && durationMs <= BigInt(MAX_MS) ? Number(durationMs) : null};
   });

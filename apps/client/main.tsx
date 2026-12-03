@@ -96,6 +96,10 @@ function Picture({art, id, type = "thumbnail"}: {art: Asset[]; id: string; type?
     onError={event => {event.currentTarget.hidden = true;}} />;
 }
 
+function TileLabel({name, role}: {name: string; role: string}) {
+  return <span className="tile-label">{name}<span className="tile-role">{role}</span></span>;
+}
+
 function ResourceIcon({resource}: {resource: BuildingEffect["resource"]}) {
   return <span className={`resource-icon ${resource}`} aria-hidden="true" />;
 }
@@ -244,17 +248,18 @@ function ResearchView({snapshot, colony, art, sampled, send, busy}: {
   const required = Object.entries(offer.requires);
   const unlocks = colony.research_offers.filter(item => Object.hasOwn(item.requires, offer.id));
   const institute = colony.levels.institute ?? 0;
+  const laboratoryName = colony.buildings.find(item => item.id === "institute")?.name;
   const atMax = offer.level > offer.maxLevel;
   return <div className="building-gallery research-gallery">
     <section id="research-detail" className="panel building-stage" aria-label="Fiche de recherche" ref={detail}>
-      <div className="stage-header"><h1>Recherche</h1><a href="#facilities">Institut des sciences · niv. {institute} ↗</a></div>
+      <div className="stage-header"><h1>Recherche</h1><a href="#facilities">{laboratoryName} · niv. {institute} ↗</a></div>
       <div className="building-detail">
         <div className="building-portrait"><Picture art={art} id={offer.id} type="optimized" /></div>
         <div className="building-info">
           <div className="building-title"><h2>{offer.name}</h2><span className="building-level">Niv. {levels[offer.id] ?? 0}</span></div>
           <p>{offer.description}</p>
           <ul className="research-requirements" aria-label="Prérequis">
-            <li data-met={institute >= offer.instituteLevel}>Institut des sciences niv. {offer.instituteLevel}</li>
+            <li data-met={institute >= offer.instituteLevel}>{laboratoryName} niv. {offer.instituteLevel}</li>
             {required.map(([id, level]) => <li key={id} data-met={(levels[id] ?? 0) >= level}>
               <button className="quiet" onClick={() => select(id)}>{byId.get(id)?.name} niv. {level}</button>
             </li>)}
@@ -267,7 +272,7 @@ function ResearchView({snapshot, colony, art, sampled, send, busy}: {
             <div className="card-metrics">
               <time aria-label="Durée estimée">{duration(offer.duration_ms)}</time>
               <span className="building-note">Coût ×{offer.costMultiplier.replace(".", ",")} par niveau
-                {offer.lab_level > institute && ` · Instituts cumulés ${offer.lab_level}`}</span>
+                {offer.lab_level > institute && ` · Niveaux cumulés des laboratoires ${offer.lab_level}`}</span>
             </div>
             {offer.power !== "0" ? <p><ResourceIcon resource="energy" /> Puissance nette requise · <Amount value={offer.power} /></p>
               : <Cost values={offer.cost} label="Coût de la recherche" />}
@@ -293,9 +298,9 @@ function ResearchView({snapshot, colony, art, sampled, send, busy}: {
                 if ((detail.current?.getBoundingClientRect().bottom ?? 0) <= 0) detail.current?.scrollIntoView();
               }} aria-label={item.name} aria-controls="research-detail"
               data-unavailable={item.reason ? "" : undefined}
-              title={item.reason ?? undefined} aria-description={item.reason ?? undefined}>
+              title={item.reason ?? undefined} aria-description={[item.role, item.reason].filter(Boolean).join(" · ")}>
               <Picture art={art} id={item.id} />
-              <span className="tile-label">{item.name}</span>
+              <TileLabel name={item.name} role={item.role} />
               <span className="tile-level">{levels[item.id] ?? 0}</span>
             </button>)}</div>
         </section>)}
@@ -337,7 +342,7 @@ function BuildButton({colony, building, send, busy, quick = false}: {
   const action = enqueue ? "Ajouter à la file" : "Construire";
   const label = `${action} ${building.name} niveau ${building.next_level}`;
   const hint = building.reason ?? funding;
-  const quickLabel = `${enqueue ? "Mise en file rapide" : "Construction rapide"} de ${building.name} vers le niveau ${building.next_level}`;
+  const quickLabel = `${enqueue ? "Mise en file rapide" : "Construction rapide"} · ${building.name} vers le niveau ${building.next_level}`;
   return <button type="button" className={quick ? "tile-build" : undefined} disabled={busy || Boolean(building.reason)}
     aria-label={quick ? quickLabel : label} aria-description={hint}
     title={quick ? [label, hint].filter(Boolean).join(" · ") : hint}
@@ -444,12 +449,13 @@ function BuildingGallery({title, colony, art, groups, actions, quickAction, now,
           return <div className="building-tile-wrap" key={building.id}><button type="button" className="building-tile"
             title={unavailable ? `${building.name} · ${unavailable}` : building.name}
             data-unavailable={unavailable ? "" : undefined}
-            aria-label={`${building.name} · niveau ${level}`} aria-description={unavailable}
+            aria-label={`${building.name} · niveau ${level}`} aria-description={[building.role, unavailable].filter(Boolean).join(" · ")}
             aria-pressed={selected?.id === building.id} aria-controls="building-stage"
             ref={element => {if (element) tiles.current.set(building.id, element); else tiles.current.delete(building.id);}}
             onClick={() => setSelectedId(building.id)}>
             <Picture art={art} id={building.id} />
-            <span className="tile-label">{building.name}</span><strong className="tile-level" aria-hidden="true">{level}</strong>
+            <TileLabel name={building.name} role={building.role} />
+            <strong className="tile-level" aria-hidden="true">{level}</strong>
           </button>
             {job && <div className="tile-construction">
               <span className="tile-target">{job.payload.operation === "demolish" ? "↓" : "↑"} {job.payload.level}</span>
@@ -473,7 +479,7 @@ function ConstructionView({world, colony, art, sampled, send, facilities, busy}:
   const visible = colony.buildings.filter(building => (building.kind === "facility") === facilities
     && (!building.legacy || colony.levels[building.id] || colony.construction?.payload.building === building.id
       || colony.queued.some(job => job.building === building.id)));
-  const categories = facilities ? [["facility", "Équipements"]] : [["production", "Mines"], ["storage", "Bastions"], ["energy", "Énergie"]];
+  const categories = facilities ? [["facility", "Équipements"]] : [["production", "Mines"], ["storage", "Stockage"], ["energy", "Énergie"]];
   const groups = categories.map(([kind, label]) => ({label, items: visible.filter(building => building.kind === kind)}));
   return <><BuildingGallery title={facilities ? "Installations" : "Ressources"} colony={colony} art={art}
     groups={groups} now={now} resourcesLayout={!facilities}

@@ -31,15 +31,15 @@ Consultation le **2 décembre 2026**. La version **13.2.0-r3** a été annoncée
 
 ## Comparaison des coûts
 
-Relevé de niveau 1 sur les archives françaises et anglaises, sans bonus. Les bastions reprennent les coûts et la croissance ×2 des entrepôts correspondants. Leurs capacités suivent les règles locales. Les coefficients d’évolution des nouveaux univers suivent l’[équilibrage v3](docs/equilibrage-v3.md). [Forum français](https://board.fr.ogame.gameforge.com/index.php?postID=11765361&thread%2F710820-options-formules%2F=) · [Archives anglaises](https://board.en.ogame.gameforge.com/index.php?postID=842136&thread%2F78613-all-buildings-researches-fleets-and-defences%2F=)
+Relevé de niveau 1 sur les archives françaises et anglaises, sans bonus. Les bâtiments de stockage reprennent les coûts et la croissance ×2 des entrepôts correspondants. Leurs capacités suivent les règles locales. Les coefficients d’évolution des nouveaux univers suivent l’[équilibrage v3](docs/equilibrage-v3.md). [Forum français](https://board.fr.ogame.gameforge.com/index.php?postID=11765361&thread%2F710820-options-formules%2F=) · [Archives anglaises](https://board.en.ogame.gameforge.com/index.php?postID=842136&thread%2F78613-all-buildings-researches-fleets-and-defences%2F=)
 
 | Équivalence de fonction | Périgée, alliage / silice | OGame, métal / cristal | Croissance OGame |
 |---|---:|---:|---:|
 | Fonderie / mine de métal | 95 / 30 | 60 / 15 | ×1,5 |
-| Jardin silicaté / mine de cristal | 70 / 55 | 48 / 24 | ×1,6 |
-| Station cryogénique / synthétiseur | 110 / 55 en v2 | 225 / 75 | ×1,5 |
-| Champ photovoltaïque / centrale solaire | 80 / 40 | 75 / 30 | ×1,5 |
-| Bastions d’alliage, de silice et de volatils | 1 000 / 0, 1 000 / 500, 1 000 / 1 000 | Identique | ×2 |
+| Usine de silice / mine de cristal | 70 / 55 | 48 / 24 | ×1,6 |
+| Extracteur de volatils / synthétiseur | 110 / 55 en v2 | 225 / 75 | ×1,5 |
+| Centrale solaire (les deux jeux) | 80 / 40 | 75 / 30 | ×1,5 |
+| Bâtiments de stockage d’alliage, de silice et de volatils | 1 000 / 0, 1 000 / 500, 1 000 / 1 000 | Identique | ×2 |
 
 L’archive anglaise donne le coût de démolition en fonction du niveau cible et la réduction par les Ions. Périgée applique le niveau cible aux coefficients locaux. Une validation en jeu sur les serveurs actuels reste utile pour les bonus et cas particuliers. [Formules de démolition](https://board.en.ogame.gameforge.com/index.php?postID=6557706&thread%2F548906-formula-thread-v3%2F=)
 

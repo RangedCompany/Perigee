@@ -18,13 +18,13 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await expect(page.getByText("En pause", {exact: false})).toBeVisible();
 
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
-  const foundryTile = page.getByRole("button", {name: /Fonderie orbitale · niveau/});
+  const foundryTile = page.getByRole("button", {name: /Fonderie d’alliages · niveau/});
   await expect(page.locator(".building-landscape img")).toHaveJSProperty("complete", true);
   expect(await page.locator(".building-landscape img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await foundryTile.press("Enter");
   await expect(foundryTile).toHaveAttribute("aria-pressed", "true");
-  const first = page.getByRole("button", {name: "Construire Fonderie orbitale niveau 1"});
-  const foundry = page.getByRole("article").filter({has: page.getByRole("heading", {name: "Fonderie orbitale"})});
+  const first = page.getByRole("button", {name: "Construire Fonderie d’alliages niveau 1"});
+  const foundry = page.getByRole("article").filter({has: page.getByRole("heading", {name: "Fonderie d’alliages"})});
   await expect(foundry.locator("img")).toHaveAttribute("src", "/media/assets/buildings/foundry.webp");
   await expect(foundry.getByRole("heading")).toBeFocused();
   const gains = foundry.getByRole("list", {name: "Gains au prochain niveau"});
@@ -32,19 +32,19 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await expect(gains.getByText("+48", {exact: true})).toBeVisible();
   await expect(gains.locator(".resource-icon.alloy")).toBeVisible();
   await expect(foundry.getByTitle("Énergie après travaux")).toContainText("−9");
-  await expect(page.getByRole("heading", {name: "Atelier de fabrication"})).toHaveCount(0);
+  await expect(page.getByRole("heading", {name: "Atelier de construction"})).toHaveCount(0);
   await page.screenshot({path: testInfo.outputPath("ressources.png")});
   await page.keyboard.press("Escape");
   await expect(foundryTile).toBeFocused();
   await expect(foundry).toHaveCount(0);
   await page.getByRole("link", {name: "Installations", exact: true}).click();
-  const workshop = page.getByRole("button", {name: /Atelier de fabrication · niveau/});
+  const workshop = page.getByRole("button", {name: /Atelier de construction · niveau/});
   await workshop.click();
-  await expect(page.getByRole("heading", {name: "Atelier de fabrication"})).toBeVisible();
+  await expect(page.getByRole("heading", {name: "Atelier de construction"})).toBeVisible();
   await expect(page.getByRole("article").locator("img")).toHaveAttribute("src", "/media/assets/facilities/fabricator.webp");
   await page.getByRole("button", {name: "Fermer la fiche"}).click();
   await expect(workshop).toBeFocused();
-  await expect(page.getByRole("heading", {name: "Fonderie orbitale"})).toHaveCount(0);
+  await expect(page.getByRole("heading", {name: "Fonderie d’alliages"})).toHaveCount(0);
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
   const reserves = page.getByRole("banner", {name: "Réserves de la colonie"});
   const stocks = reserves.locator(".reserve-details > div > strong");
@@ -105,14 +105,14 @@ test("détail des réserves au survol et démolition depuis la fiche", async ({p
   await expect(detail).toContainText("0,5");
   await expect(detail).toContainText("Capacité maximale");
   await expect(detail).toContainText("Plein dans");
-  const vaults = page.getByRole("region", {name: "Bastions"});
-  await expect(vaults.getByRole("button", {name: "Bastion d’alliage · niveau 0"})).toBeVisible();
-  await expect(vaults.getByRole("button", {name: "Bastion de silice · niveau 0"})).toBeVisible();
-  await expect(vaults.getByRole("button", {name: "Bastion de volatils · niveau 0"})).toBeVisible();
-  await expect(page.locator(".building-section > h2")).toHaveText(["Mines", "Bastions", "Énergie"]);
+  const vaults = page.getByRole("region", {name: "Stockage"});
+  await expect(vaults.getByRole("button", {name: "Entrepôt d’alliage · niveau 0"})).toBeVisible();
+  await expect(vaults.getByRole("button", {name: "Entrepôt de silice · niveau 0"})).toBeVisible();
+  await expect(vaults.getByRole("button", {name: "Cuves de volatils · niveau 0"})).toBeVisible();
+  await expect(page.locator(".building-section > h2")).toHaveText(["Mines", "Stockage", "Énergie"]);
   const reactorTile = page.getByRole("region", {name: "Énergie"}).getByRole("button", {name: "Réacteur de fusion · niveau 0"});
   await expect(reactorTile).toHaveAttribute("data-unavailable", "");
-  await expect(reactorTile).toHaveAccessibleDescription("Prérequis incomplets.");
+  await expect(reactorTile).toHaveAccessibleDescription("Énergie avec carburant · Prérequis incomplets.");
   await expect(reactorTile.locator("img")).toHaveAttribute("src", "/media/assets/buildings/fusion.thumb.webp");
   await reactorTile.click();
   const reactor = page.getByRole("article", {name: "Réacteur de fusion"});
@@ -122,13 +122,13 @@ test("détail des réserves au survol et démolition depuis la fiche", async ({p
     data: {colony: paused.colonies[0].id, building: "foundry", level: 1},
   });
   await request.post(`${address}/advance`, {data: {seconds: 36}});
-  await page.getByRole("button", {name: "Fonderie orbitale · niveau 1"}).click();
-  const foundry = page.getByRole("article").filter({has: page.getByRole("heading", {name: "Fonderie orbitale"})});
+  await page.getByRole("button", {name: "Fonderie d’alliages · niveau 1"}).click();
+  const foundry = page.getByRole("article").filter({has: page.getByRole("heading", {name: "Fonderie d’alliages"})});
   await foundry.getByText("Démolir un niveau", {exact: true}).click();
   await expect(foundry.getByRole("list", {name: "Coût de démolition"})).toBeVisible();
   await foundry.getByRole("button", {name: "Programmer la démolition"}).click();
   await expect(page.getByText("Démolition vers le niveau 0")).toBeVisible();
-  const demolitionProgress = page.getByRole("progressbar", {name: "Fonderie orbitale · démolition vers le niveau 0"});
+  const demolitionProgress = page.getByRole("progressbar", {name: "Fonderie d’alliages · démolition vers le niveau 0"});
   await expect(demolitionProgress).toBeVisible();
   await request.post(`${address}/advance`, {data: {seconds: 36}});
   await expect(foundry.getByText("Niv. 0", {exact: true})).toBeVisible();
@@ -150,8 +150,8 @@ test("configuration personnalisée, arrêt automatique du chantier et WebSocket"
   await expect(page.getByRole("link", {name: "Console"})).toHaveCount(0);
   const id = Number(await page.getByLabel("Univers", {exact: true}).inputValue());
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
-  await page.getByRole("button", {name: "Fonderie orbitale · niveau 0"}).click();
-  await page.getByRole("button", {name: "Construire Fonderie orbitale niveau 1"}).click();
+  await page.getByRole("button", {name: "Fonderie d’alliages · niveau 0"}).click();
+  await page.getByRole("button", {name: "Construire Fonderie d’alliages niveau 1"}).click();
   await expect(page.getByText("Niveau 1 en construction")).toBeVisible();
   await expect(page.getByText("Niveau 1 en construction")).toBeHidden({timeout: 4800});
   await expect(page.getByText("Niv. 1", {exact: true})).toBeVisible();
@@ -197,44 +197,48 @@ test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, re
   await expect(panel.getByRole("button", {name: /Aster/})).toHaveAttribute("aria-pressed", "true");
   await expect(panel.getByText("Emplacement libre")).toHaveCount(3);
   const mines = page.getByRole("region", {name: "Mines"});
-  const vaults = page.getByRole("region", {name: "Bastions"});
-  const mineTile = await mines.getByRole("button", {name: "Fonderie orbitale · niveau 0"}).boundingBox();
-  const vaultTile = await vaults.getByRole("button", {name: "Bastion d’alliage · niveau 0"}).boundingBox();
+  const vaults = page.getByRole("region", {name: "Stockage"});
+  await expect(mines.getByText("Produit de l’alliage", {exact: true})).toBeVisible();
+  const mineTile = await mines.getByRole("button", {name: "Fonderie d’alliages · niveau 0"}).boundingBox();
+  const vaultTile = await vaults.getByRole("button", {name: "Entrepôt d’alliage · niveau 0"}).boundingBox();
   expect(vaultTile!.x).toBe(mineTile!.x);
   expect(vaultTile!.y).toBeGreaterThan(mineTile!.y);
-  await mines.getByRole("button", {name: "Construction rapide de Fonderie orbitale vers le niveau 1"}).click();
+  await mines.getByRole("button", {name: "Construction rapide · Fonderie d’alliages vers le niveau 1"}).click();
   await expect(page.getByRole("article")).toHaveCount(0);
-  const progress = mines.getByRole("progressbar", {name: "Fonderie orbitale · construction vers le niveau 1"});
+  const progress = mines.getByRole("progressbar", {name: "Fonderie d’alliages · construction vers le niveau 1"});
   await expect(progress).toHaveAttribute("max", "36000");
   await expect(progress).toHaveAttribute("value", "0");
+  const progressBounds = await progress.boundingBox();
+  const nameBounds = await mines.getByRole("button", {name: "Fonderie d’alliages · niveau 0"}).locator(".tile-label").boundingBox();
+  expect(progressBounds!.y + progressBounds!.height).toBeLessThanOrEqual(nameBounds!.y);
   const advance = await request.post(`/api/universes/${id}/advance`, {data: {seconds: 9}});
   expect(advance.ok()).toBe(true);
   await expect(progress).toHaveAttribute("value", "9000");
   await expect(mines.getByText("27 s", {exact: true})).toBeVisible();
   await page.reload();
   await expect(progress).toHaveAttribute("value", "9000");
-  await mines.getByRole("button", {name: "Mise en file rapide de Fonderie orbitale vers le niveau 2"}).click();
+  await mines.getByRole("button", {name: "Mise en file rapide · Fonderie d’alliages vers le niveau 2"}).click();
   await expect(mines.getByRole("progressbar")).toHaveCount(1);
-  await mines.getByRole("button", {name: "Fonderie orbitale · niveau 0"}).click();
+  await mines.getByRole("button", {name: "Fonderie d’alliages · niveau 0"}).click();
   const minesTop = await mines.evaluate(element => (element as HTMLElement).offsetTop);
   for (let level = 3; level <= 4; level++) {
-    await page.getByRole("button", {name: `Ajouter à la file Fonderie orbitale niveau ${level}`}).click();
+    await page.getByRole("button", {name: `Ajouter à la file Fonderie d’alliages niveau ${level}`}).click();
   }
   await expect(page.getByRole("heading", {name: /File de construction 4 \/ 10/})).toBeVisible();
   expect(await mines.evaluate(element => (element as HTMLElement).offsetTop)).toBe(minesTop);
   await expect(page.getByRole("list", {name: "Coût total de la file"}).getByText("770")).toBeVisible();
   await expect(page.getByRole("list", {name: "Coût total de la file"}).getByText("243")).toBeVisible();
   await expect(page.getByRole("list", {name: "Chantiers programmés"}).getByRole("img", {name: /Réserves insuffisantes/})).toBeVisible();
-  await page.getByRole("button", {name: "Retirer Fonderie orbitale niveau 4"}).click();
+  await page.getByRole("button", {name: "Retirer Fonderie d’alliages niveau 4"}).click();
   await expect(page.getByRole("heading", {name: /File de construction 3 \/ 10/})).toBeVisible();
   for (let level = 4; level <= 10; level++) {
-    await page.getByRole("button", {name: `Ajouter à la file Fonderie orbitale niveau ${level}`, exact: true}).click();
+    await page.getByRole("button", {name: `Ajouter à la file Fonderie d’alliages niveau ${level}`, exact: true}).click();
   }
   await expect(page.getByRole("heading", {name: /File de construction 10 \/ 10/})).toBeVisible();
-  const fullQueue = mines.getByRole("button", {name: "Mise en file rapide de Fonderie orbitale vers le niveau 11"});
+  const fullQueue = mines.getByRole("button", {name: "Mise en file rapide · Fonderie d’alliages vers le niveau 11"});
   await expect(fullQueue).toBeDisabled();
   await expect(fullQueue).toHaveCSS("background-image", /repeating-linear-gradient/);
-  await expect(mines.getByRole("button", {name: "Fonderie orbitale · niveau 0"})).toHaveAccessibleDescription("La file est pleine.");
+  await expect(mines.getByRole("button", {name: "Fonderie d’alliages · niveau 0"})).toHaveAccessibleDescription("Produit de l’alliage · La file est pleine.");
   const layout = await page.evaluate(() => ({
     height: document.documentElement.scrollHeight,
     viewport: window.innerHeight,
@@ -271,15 +275,15 @@ test("hachure un chantier sans réserves et le démarre après mise en file", as
   await page.goto("/#facilities");
   await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
   await page.getByRole("link", {name: "Installations", exact: true}).click();
-  await expect(page.locator('.building-tile[aria-label="Institut des sciences · niveau 0"][data-unavailable]')).toHaveCount(0);
+  await expect(page.locator('.building-tile[aria-label="Laboratoire de recherche · niveau 0"][data-unavailable]')).toHaveCount(0);
   await request.post(`${address}/build`, {data: {colony, building: "institute", level: 1}});
   const before = await (await request.post(`${address}/advance`, {data: {seconds: 95}})).json();
-  const institute = page.getByRole("button", {name: "Institut des sciences · niveau 1"});
-  await expect(institute).toHaveAccessibleDescription("Réserves insuffisantes pour démarrer.");
+  const institute = page.getByRole("button", {name: "Laboratoire de recherche · niveau 1"});
+  await expect(institute).toHaveAccessibleDescription("Accélère les recherches · Réserves insuffisantes pour démarrer.");
   await expect(institute).toHaveAttribute("data-unavailable", "");
   expect(await institute.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toContain("repeating-linear-gradient");
   await institute.screenshot({path: testInfo.outputPath("institut-hachure.png")});
-  const quickAdd = page.getByRole("button", {name: "Mise en file rapide de Institut des sciences vers le niveau 2"});
+  const quickAdd = page.getByRole("button", {name: "Mise en file rapide · Laboratoire de recherche vers le niveau 2"});
   await expect(quickAdd).toBeEnabled();
   await quickAdd.click();
   await expect(page.getByRole("heading", {name: /File de construction 1 \/ 10/})).toBeVisible();
@@ -290,7 +294,7 @@ test("hachure un chantier sans réserves et le démarre après mise en file", as
   expect(job.start_ms).toBeGreaterThan(queued.universe.simulated_ms);
   const seconds = Math.ceil((job.start_ms - queued.universe.simulated_ms) / 1000);
   await request.post(`${address}/advance`, {data: {seconds}});
-  await expect(page.getByRole("progressbar", {name: "Institut des sciences · construction vers le niveau 2"})).toBeVisible();
+  await expect(page.getByRole("progressbar", {name: "Laboratoire de recherche · construction vers le niveau 2"})).toBeVisible();
 });
 
 test("abrège les stocks et conserve leur valeur exacte au survol", async ({page, request}) => {
@@ -310,7 +314,7 @@ test("abrège les stocks et conserve leur valeur exacte au survol", async ({page
   await expect(page.getByRole("tooltip")).toContainText(exact);
 });
 
-test("construit l’institut puis annule et termine une recherche illustrée", async ({page, request}, testInfo) => {
+test("construit le laboratoire puis annule et termine une recherche illustrée", async ({page, request}, testInfo) => {
   const {id} = await (await request.post("/api/universes", {
     data: {name: "Institut orbital", seed: "spectre", mode: "custom", settings: {research_speed: 20}},
   })).json();
@@ -321,15 +325,16 @@ test("construit l’institut puis annule et termine une recherche illustrée", a
   await page.getByRole("link", {name: "Recherche", exact: true}).click();
   await expect(page.locator(".research-groups .building-tile")).toHaveCount(16);
   await expect(page.locator(".research-groups .building-tile[data-unavailable]")).toHaveCount(16);
-  const optics = page.getByRole("button", {name: "Optique cohérente", exact: true});
-  await expect(optics).toHaveAccessibleDescription("Institut des sciences niveau 1 requis.");
+  const optics = page.getByRole("button", {name: "Optique laser", exact: true});
+  await expect(optics).toHaveAccessibleDescription("Prévu · batteries laser · Laboratoire de recherche niveau 1 requis.");
+  await expect(optics.getByText("Prévu · batteries laser", {exact: true})).toBeVisible();
   expect(await optics.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toContain("repeating-linear-gradient");
   await optics.click();
   const launch = page.getByRole("button", {name: "Rechercher le niveau 1"});
   await expect(launch).toBeDisabled();
-  await page.getByRole("link", {name: /Institut des sciences/}).click();
-  await page.getByRole("button", {name: "Institut des sciences · niveau 0", exact: true}).click();
-  await page.getByRole("button", {name: "Construire Institut des sciences niveau 1", exact: true}).click();
+  await page.getByRole("link", {name: /Laboratoire de recherche/}).click();
+  await page.getByRole("button", {name: "Laboratoire de recherche · niveau 0", exact: true}).click();
+  await page.getByRole("button", {name: "Construire Laboratoire de recherche niveau 1", exact: true}).click();
   await expect(page.getByText("Niveau 1 en construction")).toBeAttached();
   await request.post(`${address}/advance`, {data: {seconds: 95}});
 
@@ -342,14 +347,14 @@ test("construit l’institut puis annule et termine une recherche illustrée", a
   await launch.click();
   await expect(page.getByRole("progressbar", {name: "Progression de la recherche"})).toBeVisible();
   await page.getByRole("button", {name: "Annuler la recherche"}).click();
-  await expect(page.getByText("Optique cohérente · niv. 1 · Annulée")).toBeVisible();
+  await expect(page.getByText("Optique laser · niv. 1 · Annulée")).toBeVisible();
   await launch.click();
   await expect(page.getByRole("progressbar")).toBeVisible();
   await page.screenshot({path: testInfo.outputPath("recherche.png")});
   await request.post(`${address}/advance`, {data: {seconds: 43}});
-  await expect(page.getByText("Optique cohérente · niv. 1 · Terminée")).toBeVisible();
+  await expect(page.getByText("Optique laser · niv. 1 · Terminée")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Optique cohérente · niv. 1 · Terminée")).toBeVisible();
+  await expect(page.getByText("Optique laser · niv. 1 · Terminée")).toBeVisible();
   await page.setViewportSize({width: 390, height: 844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

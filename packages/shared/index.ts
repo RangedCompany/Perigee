@@ -31,6 +31,7 @@ export type Building = CostDefinition & LevelCost & {
   id: string;
   name: string;
   english_name: string;
+  role: string;
   description: string;
   kind: "production" | "energy" | "storage" | "facility";
   baseCosts: Triple<number>;
@@ -49,7 +50,7 @@ export interface BuildingEffect {
   resource: "alloy" | "silica" | "volatiles" | "energy";
   amount: string;
 }
-export type Offer = Pick<Building, "id" | "name" | "description" | "kind" | "requires" | "legacy"> & {
+export type Offer = Pick<Building, "id" | "name" | "role" | "description" | "kind" | "requires" | "legacy"> & {
   next_level: number; cost: string[]; duration_ms: number | null;
   reason: string | null; hourly_after: string[]; can_set_output: boolean;
   effects: BuildingEffect[]; energy_deficit: string | null;
@@ -68,9 +69,9 @@ export type Technology = LevelCost & {
   id: string; name: string; group: "industry" | "navigation" | "logistics" | "defense";
   instituteLevel: number; requires: Record<string, number>;
   baseCosts: Triple<number>; basePower: number; roundingMode: "floor"; costMultiplier: string;
-  description: string; outlook?: string;
+  role: string; description: string; outlook?: string;
 };
-export type ResearchOffer = Pick<Technology, "id" | "name" | "group" | "description" | "outlook" |
+export type ResearchOffer = Pick<Technology, "id" | "name" | "role" | "group" | "description" | "outlook" |
   "requires" | "instituteLevel" | "costMultiplier" | "maxLevel"> & {
   level: number; cost: string[]; power: string; duration_ms: number | null;
   lab_level: number; reason: string | null;

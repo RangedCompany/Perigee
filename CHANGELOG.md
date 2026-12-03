@@ -1,5 +1,10 @@
 # Historique
 
+## Libellés et direction artistique
+
+- Noms fonctionnels et rôle visible sur les vignettes des bâtiments et des recherches. Les débouchés futurs sont signalés dans la galerie de recherche.
+- Vocabulaire et règles de présentation consignés dans la [direction artistique](ART_DIRECTION.md).
+
 ## Recherche v1
 
 - Institut des sciences, catalogue de 16 technologies originales, fiches illustrées et liens entre prérequis et débouchés.

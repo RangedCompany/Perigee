@@ -58,8 +58,9 @@ const data: Omit<Registry, "buildings"> & {buildings: BuildingData[]} = {
   "buildings": [
     {
       "id": "foundry",
-      "name": "Fonderie orbitale",
-      "english_name": "Orbital Foundry",
+      "name": "Fonderie d’alliages",
+      "role": "Produit de l’alliage",
+      "english_name": "Alloy Foundry",
       "description": "Sépare les métaux du régolithe et coule les alliages de structure.",
       "kind": "production",
       "baseCosts": [
@@ -89,8 +90,9 @@ const data: Omit<Registry, "buildings"> & {buildings: BuildingData[]} = {
     },
     {
       "id": "crystal_garden",
-      "name": "Jardin silicaté",
-      "english_name": "Silicate Garden",
+      "name": "Usine de silice",
+      "role": "Produit de la silice",
+      "english_name": "Silica Plant",
       "description": "Fait croître des réseaux cristallins dans des serres sous pression.",
       "kind": "production",
       "baseCosts": [
@@ -120,8 +122,9 @@ const data: Omit<Registry, "buildings"> & {buildings: BuildingData[]} = {
     },
     {
       "id": "cryopump",
-      "name": "Station cryogénique",
-      "english_name": "Cryogenic Station",
+      "name": "Extracteur de volatils",
+      "role": "Produit des volatils",
+      "english_name": "Volatiles Extractor",
       "description": "Condense les composés volatils. Les colonies froides améliorent son rendement.",
       "kind": "production",
       "baseCosts": [
@@ -153,8 +156,9 @@ const data: Omit<Registry, "buildings"> & {buildings: BuildingData[]} = {
     },
     {
       "id": "array",
-      "name": "Champ photovoltaïque",
-      "english_name": "Photovoltaic Array",
+      "name": "Centrale solaire",
+      "role": "Produit de l’énergie",
+      "english_name": "Solar Power Plant",
       "description": "Capte le rayonnement de l’étoile. Les orbites intérieures sont mieux exposées.",
       "kind": "energy",
       "baseCosts": [
@@ -184,8 +188,9 @@ const data: Omit<Registry, "buildings"> & {buildings: BuildingData[]} = {
     },
     {
       "id": "vault",
-      "name": "Bastion logistique",
-      "english_name": "Logistics Vault",
+      "name": "Dépôt polyvalent",
+      "role": "Stocke les trois ressources",
+      "english_name": "General Warehouse",
       "description": "Étend la capacité de stockage des trois ressources de la colonie.",
       "kind": "storage",
       "baseCosts": [
@@ -215,8 +220,9 @@ const data: Omit<Registry, "buildings"> & {buildings: BuildingData[]} = {
     },
     {
       "id": "fabricator",
-      "name": "Atelier de fabrication",
-      "english_name": "Fabrication Workshop",
+      "name": "Atelier de construction",
+      "role": "Accélère les chantiers",
+      "english_name": "Construction Workshop",
       "description": "Accélère les chantiers suivants par fabrication automatisée.",
       "kind": "facility",
       "baseCosts": [

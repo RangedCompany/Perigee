@@ -23,7 +23,7 @@
     },
     {
       "id": "foundry",
-      "name": "Fonderie orbitale",
+      "name": "Fonderie d’alliages",
       "category": "buildings",
       "file": "assets/buildings/foundry.png",
       "optimized": "assets/buildings/foundry.webp",
@@ -43,7 +43,7 @@
     },
     {
       "id": "crystal_garden",
-      "name": "Jardin silicaté",
+      "name": "Usine de silice",
       "category": "buildings",
       "file": "assets/buildings/crystal_garden.png",
       "optimized": "assets/buildings/crystal_garden.webp",
@@ -63,7 +63,7 @@
     },
     {
       "id": "cryopump",
-      "name": "Station cryogénique",
+      "name": "Extracteur de volatils",
       "category": "buildings",
       "file": "assets/buildings/cryopump.png",
       "optimized": "assets/buildings/cryopump.webp",
@@ -83,7 +83,7 @@
     },
     {
       "id": "array",
-      "name": "Champ photovoltaïque",
+      "name": "Centrale solaire",
       "category": "buildings",
       "file": "assets/buildings/array.png",
       "optimized": "assets/buildings/array.webp",
@@ -103,7 +103,7 @@
     },
     {
       "id": "vault",
-      "name": "Bastion logistique",
+      "name": "Dépôt polyvalent",
       "category": "buildings",
       "file": "assets/buildings/vault.png",
       "optimized": "assets/buildings/vault.webp",
@@ -123,7 +123,7 @@
     },
     {
       "id": "fabricator",
-      "name": "Atelier de fabrication",
+      "name": "Atelier de construction",
       "category": "facilities",
       "file": "assets/facilities/fabricator.png",
       "optimized": "assets/facilities/fabricator.webp",
@@ -143,7 +143,7 @@
     },
     {
       "id": "alloy_vault",
-      "name": "Bastion d’alliage",
+      "name": "Entrepôt d’alliage",
       "category": "buildings",
       "file": "assets/buildings/alloy_vault.png",
       "optimized": "assets/buildings/alloy_vault.webp",
@@ -163,7 +163,7 @@
     },
     {
       "id": "silica_vault",
-      "name": "Bastion de silice",
+      "name": "Entrepôt de silice",
       "category": "buildings",
       "file": "assets/buildings/silica_vault.png",
       "optimized": "assets/buildings/silica_vault.webp",
@@ -183,7 +183,7 @@
     },
     {
       "id": "volatile_vault",
-      "name": "Bastion de volatils",
+      "name": "Cuves de volatils",
       "category": "buildings",
       "file": "assets/buildings/volatile_vault.png",
       "optimized": "assets/buildings/volatile_vault.webp",
@@ -243,7 +243,7 @@
     },
     {
       "id": "induction",
-      "name": "Induction résonante",
+      "name": "Optimisation de la fusion",
       "category": "research",
       "file": "assets/research/induction.png",
       "optimized": "assets/research/induction.webp",
@@ -263,7 +263,7 @@
     },
     {
       "id": "optics",
-      "name": "Optique cohérente",
+      "name": "Optique laser",
       "category": "research",
       "file": "assets/research/optics.png",
       "optimized": "assets/research/optics.webp",
@@ -283,7 +283,7 @@
     },
     {
       "id": "ions",
-      "name": "Guidage ionique",
+      "name": "Démolition ionique",
       "category": "research",
       "file": "assets/research/ions.png",
       "optimized": "assets/research/ions.webp",
@@ -303,7 +303,7 @@
     },
     {
       "id": "manifold",
-      "name": "Topologie de transit",
+      "name": "Physique du transit",
       "category": "research",
       "file": "assets/research/manifold.png",
       "optimized": "assets/research/manifold.webp",
@@ -323,7 +323,7 @@
     },
     {
       "id": "catalysis",
-      "name": "Catalyse plasmatique",
+      "name": "Optimisation minière",
       "category": "research",
       "file": "assets/research/catalysis.png",
       "optimized": "assets/research/catalysis.webp",
@@ -343,7 +343,7 @@
     },
     {
       "id": "survey",
-      "name": "Interférométrie passive",
+      "name": "Détection à distance",
       "category": "research",
       "file": "assets/research/survey.png",
       "optimized": "assets/research/survey.webp",
@@ -363,7 +363,7 @@
     },
     {
       "id": "automation",
-      "name": "Calcul photonique",
+      "name": "Planification de flotte",
       "category": "research",
       "file": "assets/research/automation.png",
       "optimized": "assets/research/automation.webp",
@@ -383,7 +383,7 @@
     },
     {
       "id": "cartography",
-      "name": "Cartographie profonde",
+      "name": "Cartographie stellaire",
       "category": "research",
       "file": "assets/research/cartography.png",
       "optimized": "assets/research/cartography.webp",
@@ -403,7 +403,7 @@
     },
     {
       "id": "relay",
-      "name": "Relais synchrone",
+      "name": "Réseau de laboratoires",
       "category": "research",
       "file": "assets/research/relay.png",
       "optimized": "assets/research/relay.webp",
@@ -423,7 +423,7 @@
     },
     {
       "id": "gravimetry",
-      "name": "Gravimétrie de rupture",
+      "name": "Contrôle de la gravité",
       "category": "research",
       "file": "assets/research/gravimetry.png",
       "optimized": "assets/research/gravimetry.webp",
@@ -443,7 +443,7 @@
     },
     {
       "id": "combustion",
-      "name": "Cycle cryogénique",
+      "name": "Propulsion chimique",
       "category": "research",
       "file": "assets/research/combustion.png",
       "optimized": "assets/research/combustion.webp",
@@ -463,7 +463,7 @@
     },
     {
       "id": "impulse",
-      "name": "Propulsion pulsée",
+      "name": "Propulsion plasma",
       "category": "research",
       "file": "assets/research/impulse.png",
       "optimized": "assets/research/impulse.webp",
@@ -483,7 +483,7 @@
     },
     {
       "id": "warp",
-      "name": "Translation annulaire",
+      "name": "Propulsion interstellaire",
       "category": "research",
       "file": "assets/research/warp.png",
       "optimized": "assets/research/warp.webp",
@@ -503,7 +503,7 @@
     },
     {
       "id": "targeting",
-      "name": "Télémétrie de tir",
+      "name": "Contrôle de tir",
       "category": "research",
       "file": "assets/research/targeting.png",
       "optimized": "assets/research/targeting.webp",
@@ -523,7 +523,7 @@
     },
     {
       "id": "shielding",
-      "name": "Écrans magnétiques",
+      "name": "Boucliers magnétiques",
       "category": "research",
       "file": "assets/research/shielding.png",
       "optimized": "assets/research/shielding.webp",
@@ -543,7 +543,7 @@
     },
     {
       "id": "armor",
-      "name": "Stratification céramique",
+      "name": "Blindage céramique",
       "category": "research",
       "file": "assets/research/armor.png",
       "optimized": "assets/research/armor.webp",
@@ -563,7 +563,7 @@
     },
     {
       "id": "institute",
-      "name": "Institut des sciences",
+      "name": "Laboratoire de recherche",
       "category": "facilities",
       "file": "assets/facilities/institute.png",
       "optimized": "assets/facilities/institute.webp",

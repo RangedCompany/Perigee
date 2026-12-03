@@ -2,12 +2,12 @@
 
 Comparaison à ×1. Les vecteurs représentent l’alliage, la silice et les volatils. Les écarts comparent le coût marginal v3 au coût marginal v2, au centième de pourcentage tronqué. Les cumuls additionnent les coûts entiers du niveau 1 jusqu’au niveau indiqué. Les délais positifs sont arrondis par excès à la seconde, minute ou journée selon l’échelle.
 
-Chaque niveau compare deux colonies identiques sur une planète en position 8, à −20 °C, sans réserves, avec un réglage de rendement à 100 %. Le bâtiment étudié commence au niveau précédent. Les autres mines ont un niveau égal au tiers du niveau cible arrondi à l’inférieur, plafonné à 12. Le champ photovoltaïque est à deux fois ce niveau, avec un minimum de 4 pour le scénario fusion. Les autres bastions plafonnent au niveau 8 et les prérequis sont présents. Les cas « stockage » ou « parcelles » signalent les limites de cette configuration sur 163 parcelles. Les niveaux 75 et 100 restent des tests de coût lorsqu’une colonie standard ne peut pas les porter dans cette configuration.
+Chaque niveau compare deux colonies identiques sur une planète en position 8, à −20 °C, sans réserves, avec un réglage de rendement à 100 %. Le bâtiment étudié commence au niveau précédent. Les autres mines ont un niveau égal au tiers du niveau cible arrondi à l’inférieur, plafonné à 12. La centrale solaire est à deux fois ce niveau, avec un minimum de 4 pour le scénario fusion. Les autres bâtiments de stockage plafonnent au niveau 8 et les prérequis sont présents. Les cas « stockage » ou « parcelles » signalent les limites de cette configuration sur 163 parcelles. Les niveaux 75 et 100 restent des tests de coût lorsqu’une colonie standard ne peut pas les porter dans cette configuration.
 
-Le délai de financement est calculé avec le moteur, à partir de stocks vides, en tenant compte du rendement, de l’énergie et du carburant. Le chantier commence ensuite pour la durée indiquée. Le gain horaire net est affiché au millième et le retour des mines divise le coût dans leur propre ressource par ce gain exact. Il exclut les autres ressources investies et les bâtiments de soutien. Il s’agit d’un retour partiel, en v2 puis en v3. La station cryogénique produit des volatils mais n’en coûte aucun. Son délai de financement et son gain horaire restent comparables.
+Le délai de financement est calculé avec le moteur, à partir de stocks vides, en tenant compte du rendement, de l’énergie et du carburant. Le chantier commence ensuite pour la durée indiquée. Le gain horaire net est affiché au millième et le retour des mines divise le coût dans leur propre ressource par ce gain exact. Il exclut les autres ressources investies et les bâtiments de soutien. Il s’agit d’un retour partiel, en v2 puis en v3. L’extracteur de volatils produit des volatils mais n’en coûte aucun. Son délai de financement et son gain horaire restent comparables.
 
 
-## Fonderie orbitale
+## Fonderie d’alliages
 
 | Niv. | Coût v2 | Coût v3 | Écart | Cumul v2 | Cumul v3 | Financement v2 → v3 | Durée | Gain net/h | Retour partiel v2 → v3 |
 |---:|---|---|---|---|---|---|---|---:|---|
@@ -23,7 +23,7 @@ Le délai de financement est calculé avec le moteur, à partir de stocks vides,
 | 75 | 1019710227954299 / 38194424556271614 / 0 | 1019710227954299 / 322013756196094 / 0 | 0,00 % / −99,15 % / — | 3059130683862666 / 101851798816724214 / 0 | 3059130683862666 / 966041268588187 / 0 | stockage (alliage, silice) → stockage (alliage, silice) | 6183 j | 9886947275389599136396693552491281991660120353849915057396844442615465371663827511/33516875000000000000000000000000000000000000000000000000000000000000000000000 | 144034602 j → 144034602 j |
 | 100 | 25748874577230298368 / 4841718521412953605604 / 0 | 25748874577230298368 / 8131223550704304747 / 0 | 0,00 % / −99,83 % / — | 77246623731690894861 / 12911249390434542948177 / 0 | 77246623731690894861 / 24393670652112914134 / 0 | parcelles → parcelles | 1636365 j | 864457812077051008649743290805182914975061496178412999351278536846682222195216260574453473527557336395764273/253131250000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 | 314158612716 j → 314158612716 j |
 
-## Jardin silicaté
+## Usine de silice
 
 | Niv. | Coût v2 | Coût v3 | Écart | Cumul v2 | Cumul v3 | Financement v2 → v3 | Durée | Gain net/h | Retour partiel v2 → v3 |
 |---:|---|---|---|---|---|---|---|---:|---|
@@ -39,7 +39,7 @@ Le délai de financement est calculé avec le moteur, à partir de stocks vides,
 | 75 | 89120323964633766 / 590358553026173 / 0 | 89120323964633766 / 70023111686497959 / 0 | 0,00 % / +11761,11 % / — | 237654197239023226 / 1771075659078377 / 0 | 237654197239023226 / 186728297830661096 / 0 | stockage (alliage, silice) → stockage (alliage, silice) | 7213 j | 364924935468999472557712875440971864896570852589745609393906361590659407046782221937/2044210000000000000000000000000000000000000000000000000000000000000000000000000 | 137792820 j → 16343765895 j |
 | 100 | 11297343216630225079744 / 14907243176291225371 / 0 | 11297343216630225079744 / 8876483955923748276942 / 0 | 0,00 % / +59444,77 % / — | 30126248577680600212491 / 44721729528873675956 / 0 | 30126248577680600212491 / 23670623882463328738370 / 0 | parcelles → parcelles | 1909092 j | 1203460875636678855179054385238587979671164043699359273606681884629694858350203029427180325891305311452926733/589900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 | 304461592386 j → 181290960914055 j |
 
-## Station cryogénique
+## Extracteur de volatils
 
 | Niv. | Coût v2 | Coût v3 | Écart | Cumul v2 | Cumul v3 | Financement v2 → v3 | Durée | Gain net/h | Retour partiel v2 → v3 |
 |---:|---|---|---|---|---|---|---|---:|---|
@@ -55,7 +55,7 @@ Le délai de financement est calculé avec le moteur, à partir de stocks vides,
 | 75 | 140046223372995918 / 70023111686497959 / 0 | 1180717106052346 / 590358553026173 / 0 | −99,15 % / −99,15 % / — | 373456595661322231 / 186728297830661096 / 0 | 3542151318156786 / 1771075659078377 / 0 | stockage (alliage, silice) → stockage (alliage, silice) | 9274 j | 105594,337 | — |
 | 100 | 17752967911847496553884 / 8876483955923748276942 / 0 | 29814486352582450742 / 14907243176291225371 / 0 | −99,83 % / −99,83 % / — | 47341247764926657476795 / 23670623882463328738370 / 0 | 89443459057747351958 / 44721729528873675956 / 0 | parcelles → parcelles | 2454547 j | 1185240,096 | — |
 
-## Champ photovoltaïque
+## Centrale solaire
 
 | Niv. | Coût v2 | Coût v3 | Écart | Cumul v2 | Cumul v3 | Financement v2 → v3 | Durée | Gain net/h | Retour partiel v2 → v3 |
 |---:|---|---|---|---|---|---|---|---:|---|
@@ -71,7 +71,7 @@ Le délai de financement est calculé avec le moteur, à partir de stocks vides,
 | 75 | 858703349856252 / 429351674928126 / 0 | 858703349856252 / 429351674928126 / 0 | 0,00 % / 0,00 % / — | 2576110049568561 / 1288055024784262 / 0 | 2576110049568561 / 1288055024784262 / 0 | stockage (alliage, silice) → stockage (alliage, silice) | 5324 j | — | — |
 | 100 | 21683262801878145994 / 10841631400939072997 / 0 | 21683262801878145994 / 10841631400939072997 / 0 | 0,00 % / 0,00 % / — | 65049788405634437777 / 32524894202817218864 / 0 | 65049788405634437777 / 32524894202817218864 / 0 | stockage (alliage, silice) → stockage (alliage, silice) | 1409092 j | — | — |
 
-## Bastion logistique
+## Dépôt polyvalent
 
 | Niv. | Coût v2 | Coût v3 | Écart | Cumul v2 | Cumul v3 | Financement v2 → v3 | Durée | Gain net/h | Retour partiel v2 → v3 |
 |---:|---|---|---|---|---|---|---|---:|---|
@@ -87,7 +87,7 @@ Le délai de financement est calculé avec le moteur, à partir de stocks vides,
 | 75 | 154502526439339055993 / 76388849112543228 / 161006878098047 | 154502526439339055993 / 76388849112543228 / 161006878098047 | 0,00 % / 0,00 % / 0,00 % | 360505895025124463738 / 203703597633448473 / 483020634294075 | 360505895025124463738 / 203703597633448473 / 483020634294075 | hérité → hérité | 9960 j | — | — |
 | 100 | 184029227293968906429999676 / 9683437042825907211209 / 4065611775352152373 | 184029227293968906429999676 / 9683437042825907211209 / 4065611775352152373 | 0,00 % / 0,00 % / 0,00 % | 429401530352594115003332317 / 25822498780869085896411 / 12196835326056457043 | 429401530352594115003332317 / 25822498780869085896411 / 12196835326056457043 | hérité → hérité | 2636366 j | — | — |
 
-## Bastion d’alliage
+## Entrepôt d’alliage
 
 | Niv. | Coût v2 | Coût v3 | Écart | Cumul v2 | Cumul v3 | Financement v2 → v3 | Durée | Gain net/h | Retour partiel v2 → v3 |
 |---:|---|---|---|---|---|---|---|---:|---|
@@ -103,7 +103,7 @@ Le délai de financement est calculé avec le moteur, à partir de stocks vides,
 | 75 | 18889465931478580854784000 / 0 / 0 | 18889465931478580854784000 / 0 / 0 | 0,00 % / — / — | 37778931862957161709567000 / 0 / 0 | 37778931862957161709567000 / 0 / 0 | 470337831608755471717 j (hors horloge) → 470337831608755471717 j (hors horloge) | 9960 j | — | — |
 | 100 | 633825300114114700748351602688000 / 0 / 0 | 633825300114114700748351602688000 / 0 / 0 | 0,00 % / — / — | 1267650600228229401496703205375000 / 0 / 0 | 1267650600228229401496703205375000 / 0 / 0 | parcelles → parcelles | 2636366 j | — | — |
 
-## Bastion de silice
+## Entrepôt de silice
 
 | Niv. | Coût v2 | Coût v3 | Écart | Cumul v2 | Cumul v3 | Financement v2 → v3 | Durée | Gain net/h | Retour partiel v2 → v3 |
 |---:|---|---|---|---|---|---|---|---:|---|
@@ -119,7 +119,7 @@ Le délai de financement est calculé avec le moteur, à partir de stocks vides,
 | 75 | 18889465931478580854784000 / 9444732965739290427392000 / 0 | 18889465931478580854784000 / 9444732965739290427392000 / 0 | 0,00 % / 0,00 % / — | 37778931862957161709567000 / 18889465931478580854783500 / 0 | 37778931862957161709567000 / 18889465931478580854783500 / 0 | stockage (alliage) → stockage (alliage) | 9960 j | — | — |
 | 100 | 633825300114114700748351602688000 / 316912650057057350374175801344000 / 0 | 633825300114114700748351602688000 / 316912650057057350374175801344000 / 0 | 0,00 % / 0,00 % / — | 1267650600228229401496703205375000 / 633825300114114700748351602687500 / 0 | 1267650600228229401496703205375000 / 633825300114114700748351602687500 / 0 | parcelles → parcelles | 2636366 j | — | — |
 
-## Bastion de volatils
+## Cuves de volatils
 
 | Niv. | Coût v2 | Coût v3 | Écart | Cumul v2 | Cumul v3 | Financement v2 → v3 | Durée | Gain net/h | Retour partiel v2 → v3 |
 |---:|---|---|---|---|---|---|---|---:|---|
@@ -135,7 +135,7 @@ Le délai de financement est calculé avec le moteur, à partir de stocks vides,
 | 75 | 18889465931478580854784000 / 18889465931478580854784000 / 0 | 18889465931478580854784000 / 18889465931478580854784000 / 0 | 0,00 % / 0,00 % / — | 37778931862957161709567000 / 37778931862957161709567000 / 0 | 37778931862957161709567000 / 37778931862957161709567000 / 0 | stockage (alliage, silice) → stockage (alliage, silice) | 9960 j | — | — |
 | 100 | 633825300114114700748351602688000 / 633825300114114700748351602688000 / 0 | 633825300114114700748351602688000 / 633825300114114700748351602688000 / 0 | 0,00 % / 0,00 % / — | 1267650600228229401496703205375000 / 1267650600228229401496703205375000 / 0 | 1267650600228229401496703205375000 / 1267650600228229401496703205375000 / 0 | parcelles → parcelles | 2636366 j | — | — |
 
-## Atelier de fabrication
+## Atelier de construction
 
 | Niv. | Coût v2 | Coût v3 | Écart | Cumul v2 | Cumul v3 | Financement v2 → v3 | Durée | Gain net/h | Retour partiel v2 → v3 |
 |---:|---|---|---|---|---|---|---|---:|---|
@@ -169,39 +169,39 @@ Le délai de financement est calculé avec le moteur, à partir de stocks vides,
 
 ## Ouverture à partir des réserves initiales
 
-Ordre fixe, sans attente volontaire. Le temps cumulé englobe la collecte des ressources et les chantiers. Les stocks de départ sont de 500 alliages, 500 silices et 0 volatil. La première installation de l’atelier attend les volatils produits par la station cryogénique.
+Ordre fixe, sans attente volontaire. Le temps cumulé englobe la collecte des ressources et les chantiers. Les stocks de départ sont de 500 alliages, 500 silices et 0 volatil. La première installation de l’atelier attend les volatils produits par l’extracteur de volatils.
 
 | Chantier achevé | Temps cumulé v2 | Temps cumulé v3 |
 |---|---|---|
-| Champ photovoltaïque 1 | 31 s | 31 s |
-| Fonderie orbitale 1 | 2 min | 2 min |
-| Jardin silicaté 1 | 2 min | 2 min |
-| Station cryogénique 1 | 3 min | 3 min |
-| Fonderie orbitale 2 | 4 min | 4 min |
-| Champ photovoltaïque 2 | 1 h 10 | 1 h 10 |
-| Jardin silicaté 2 | 2 h 00 | 2 h 00 |
-| Station cryogénique 2 | 3 h 18 | 3 h 13 |
-| Atelier de fabrication 1 | 4 h 46 | 4 h 41 |
+| Centrale solaire 1 | 31 s | 31 s |
+| Fonderie d’alliages 1 | 2 min | 2 min |
+| Usine de silice 1 | 2 min | 2 min |
+| Extracteur de volatils 1 | 3 min | 3 min |
+| Fonderie d’alliages 2 | 4 min | 4 min |
+| Centrale solaire 2 | 1 h 10 | 1 h 10 |
+| Usine de silice 2 | 2 h 00 | 2 h 00 |
+| Extracteur de volatils 2 | 3 h 18 | 3 h 13 |
+| Atelier de construction 1 | 4 h 46 | 4 h 41 |
 
 ## Scénario tardif avec parcelles supplémentaires
 
-Colonie personnalisée de 663 parcelles, au même climat et à ×1. Les autres mines sont à la moitié du niveau cible, arrondie à l’inférieur. Le solaire est dimensionné pour la demande avant le chantier, dans la limite de 100. Chaque bastion est dimensionné pour le coût de sa ressource sans compter son propre coût de construction. Il s’agit d’un temps de financement marginal à partir de stocks vides, pas d’une simulation de partie depuis le jour 1.
+Colonie personnalisée de 663 parcelles, au même climat et à ×1. Les autres mines sont à la moitié du niveau cible, arrondie à l’inférieur. Le solaire est dimensionné pour la demande avant le chantier, dans la limite de 100. Chaque bâtiment de stockage est dimensionné pour le coût de sa ressource sans compter son propre coût de construction. Il s’agit d’un temps de financement marginal à partir de stocks vides, pas d’une simulation de partie depuis le jour 1.
 
-| Bâtiment | Niv. | Bastions v2 | Bastions v3 | Financement v2 | Financement v3 |
+| Bâtiment | Niv. | Bâtiments de stockage v2 | Bâtiments de stockage v3 | Financement v2 | Financement v3 |
 |---|---:|---|---|---|---|
-| Fonderie orbitale | 30 | 11 / 12 / 0 | 11 / 9 / 0 | 549 j | 85 j |
-| Fonderie orbitale | 50 | 22 / 25 / 0 | 22 / 21 / 0 | 1542091 j | 65269 j |
-| Fonderie orbitale | 75 | 37 / 42 / 0 | 37 / 35 / 0 | 42146725741 j (hors horloge) | 355335252 j (hors horloge) |
-| Fonderie orbitale | 100 | 52 / 59 / 0 | 52 / 50 / 0 | 1145580954920137 j (hors horloge) | 1923898466772 j (hors horloge) |
-| Jardin silicaté | 30 | 13 / 10 / 0 | 13 / 13 / 0 | 877 j | 877 j |
-| Jardin silicaté | 50 | 27 / 22 / 0 | 27 / 26 / 0 | 2472062 j | 2472062 j |
-| Jardin silicaté | 75 | 44 / 36 / 0 | 44 / 43 / 0 | 67600302153 j (hors horloge) | 67600302153 j (hors horloge) |
-| Jardin silicaté | 100 | 60 / 51 / 0 | 60 / 60 / 0 | 1837644084106136 j (hors horloge) | 1837644084106136 j (hors horloge) |
-| Station cryogénique | 30 | 14 / 13 / 0 | 11 / 10 / 0 | 1378 j | 212 j |
-| Station cryogénique | 50 | 27 / 26 / 0 | 23 / 22 / 0 | 3884669 j | 164417 j |
-| Station cryogénique | 75 | 44 / 43 / 0 | 37 / 36 / 0 | 106229046240 j (hors horloge) | 895607529 j (hors horloge) |
-| Station cryogénique | 100 | 61 / 60 / 0 | 52 / 51 / 0 | 2887726417881070 j (hors horloge) | 4849672477494 j (hors horloge) |
-| Atelier de fabrication | 30 | 19 / 17 / 12 | 19 / 18 / 17 | 68612 j | 68612 j |
-| Atelier de fabrication | 50 | 36 / 33 / 26 | 36 / 35 / 34 | 2040362909 j (hors horloge) | 2040362909 j (hors horloge) |
-| Atelier de fabrication | 75 | 57 / 54 / 43 | 57 / 57 / 55 | 1060253618456300 j (hors horloge) | 1060253618456300 j (hors horloge) |
-| Atelier de fabrication | 100 | 79 / 74 / 59 | 79 / 78 / 76 | 547690979565201903622 j (hors horloge) | 547690979565201903622 j (hors horloge) |
+| Fonderie d’alliages | 30 | 11 / 12 / 0 | 11 / 9 / 0 | 549 j | 85 j |
+| Fonderie d’alliages | 50 | 22 / 25 / 0 | 22 / 21 / 0 | 1542091 j | 65269 j |
+| Fonderie d’alliages | 75 | 37 / 42 / 0 | 37 / 35 / 0 | 42146725741 j (hors horloge) | 355335252 j (hors horloge) |
+| Fonderie d’alliages | 100 | 52 / 59 / 0 | 52 / 50 / 0 | 1145580954920137 j (hors horloge) | 1923898466772 j (hors horloge) |
+| Usine de silice | 30 | 13 / 10 / 0 | 13 / 13 / 0 | 877 j | 877 j |
+| Usine de silice | 50 | 27 / 22 / 0 | 27 / 26 / 0 | 2472062 j | 2472062 j |
+| Usine de silice | 75 | 44 / 36 / 0 | 44 / 43 / 0 | 67600302153 j (hors horloge) | 67600302153 j (hors horloge) |
+| Usine de silice | 100 | 60 / 51 / 0 | 60 / 60 / 0 | 1837644084106136 j (hors horloge) | 1837644084106136 j (hors horloge) |
+| Extracteur de volatils | 30 | 14 / 13 / 0 | 11 / 10 / 0 | 1378 j | 212 j |
+| Extracteur de volatils | 50 | 27 / 26 / 0 | 23 / 22 / 0 | 3884669 j | 164417 j |
+| Extracteur de volatils | 75 | 44 / 43 / 0 | 37 / 36 / 0 | 106229046240 j (hors horloge) | 895607529 j (hors horloge) |
+| Extracteur de volatils | 100 | 61 / 60 / 0 | 52 / 51 / 0 | 2887726417881070 j (hors horloge) | 4849672477494 j (hors horloge) |
+| Atelier de construction | 30 | 19 / 17 / 12 | 19 / 18 / 17 | 68612 j | 68612 j |
+| Atelier de construction | 50 | 36 / 33 / 26 | 36 / 35 / 34 | 2040362909 j (hors horloge) | 2040362909 j (hors horloge) |
+| Atelier de construction | 75 | 57 / 54 / 43 | 57 / 57 / 55 | 1060253618456300 j (hors horloge) | 1060253618456300 j (hors horloge) |
+| Atelier de construction | 100 | 79 / 74 / 59 | 79 / 78 / 76 | 547690979565201903622 j (hors horloge) | 547690979565201903622 j (hors horloge) |

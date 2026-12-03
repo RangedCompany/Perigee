@@ -21,16 +21,18 @@ Les tests v3 couvrent les trois formules de coût, l’arrondi avant cumul, le c
 
 La file est vérifiée à dix ordres. Les tests comparent le total exact, le débit différé, le retrait sans remboursement d’un ordre non payé et le réveil hors ligne dès que les ressources suffisent. Le navigateur vérifie la navigation par coordonnées et le retour de la dernière galaxie et du dernier système aux premiers.
 
-Les nouveaux essais couvrent les fractions par minute, la saturation à débit nul ou positif, la capacité isolée de chaque bastion, le remboursement d’une démolition annulée et la conservation des réserves au-delà d’un plafond réduit. Le navigateur vérifie l’infobulle, les trois bastions, la démolition depuis la fiche et les curseurs regroupés dans Rendements.
+Les nouveaux essais couvrent les fractions par minute, la saturation à débit nul ou positif, la capacité isolée de chaque bâtiment de stockage, le remboursement d’une démolition annulée et la conservation des réserves au-delà d’un plafond réduit. Le navigateur vérifie l’infobulle, les trois bâtiments de stockage, la démolition depuis la fiche et les curseurs regroupés dans Rendements.
 
 Les tests de fusion vérifient l’épuisement exact du carburant, la puissance soutenable à stock nul et la prévision d’une pénurie pour un chantier en attente. Playwright vérifie l’ordre des sections, la position fixe de la section Mines après ajout d’ordres et l’affichage du coût horaire en volatils.
 
-Playwright vérifie aussi le chargement du panorama, la sélection d’une vignette, l’illustration agrandie, la fermeture avec retour du focus et la hauteur de la page Ressources à 1280 × 720 avec les dix chantiers affichés. Les tests de stockage couvrent tous les niveaux, les coefficients personnalisés et la capacité d’un bastion encore en file.
+Playwright vérifie aussi le chargement du panorama, la sélection d’une vignette, l’illustration agrandie, la fermeture avec retour du focus et la hauteur de la page Ressources à 1280 × 720 avec les dix chantiers affichés. Les tests de stockage couvrent tous les niveaux, les coefficients personnalisés et la capacité d’un bâtiment de stockage encore en file.
 
-Playwright contrôle la construction rapide, la mise en file, les bastions sous les mines et la progression visible après une avance de l’horloge puis un rechargement. Une démolition affiche sa propre progression jusqu’à l’achèvement.
+Playwright contrôle la construction rapide, la mise en file, les bâtiments de stockage sous les mines et la progression visible après une avance de l’horloge puis un rechargement. Une démolition affiche sa propre progression jusqu’à l’achèvement.
+
+Playwright vérifie que la progression ne masque pas le libellé et que les rôles des bâtiments et les débouchés prévus des recherches sont visibles et exposés aux lecteurs d’écran.
 
 Playwright contrôle aussi les hachures quand les réserves sont insuffisantes, l’ajout sans débit et le démarrage du chantier dès que les ressources sont disponibles.
 
-Pour la recherche, Vitest vérifie le débit et le remboursement uniques, le règlement hors ligne, l’éligibilité des instituts distants, l’application du bonus à l’échéance, le seuil de puissance et le prix des démolitions. Playwright construit l’institut, ouvre la fiche illustrée de l’Optique cohérente, annule et relance l’étude, puis retrouve son achèvement après rechargement.
+Pour la recherche, Vitest vérifie le débit et le remboursement uniques, le règlement hors ligne, l’éligibilité des laboratoires distants, l’application du bonus à l’échéance, le seuil de puissance et le prix des démolitions. Playwright construit le laboratoire, ouvre la fiche illustrée de l’Optique laser, annule et relance l’étude, puis retrouve son achèvement après rechargement.
 
 La validation initiale sous Windows a aussi vérifié l’ouverture depuis `START.bat`, la copie SQLite pendant une partie, l’arrêt, la restauration dans une base de test et la reprise d’un chantier avec ses coûts et réserves.

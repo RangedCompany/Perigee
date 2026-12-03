@@ -5,6 +5,7 @@ export const fusion: Building = {
   ...buildingPricing,
   id: "fusion",
   name: "Réacteur de fusion",
+  role: "Énergie avec carburant",
   english_name: "Fusion Reactor",
   description: "Convertit les volatils en énergie. Sa puissance diminue si le carburant vient à manquer.",
   kind: "energy",
