@@ -28,6 +28,8 @@ La console optionnelle commande l’horloge. Les profils standard et personnalis
 
 L’Institut des sciences occupe une parcelle par niveau. La vue **Recherche** présente quatre domaines et affiche, pour la colonie active, l’institut requis, les recherches préalables, le prochain coût, la durée et les technologies débloquées à chaque palier. Le registre de recherche v1 regroupe 16 technologies et fixe leurs coefficients, jusqu’au niveau 40.
 
+Les vignettes hachurées indiquent les recherches bloquées. Le survol de la vignette ou l’ouverture de la fiche en indique la raison.
+
 Les niveaux bénéficient à tout l’univers. Une recherche peut avancer en parallèle des chantiers. Son lieu d’origine et son délai sont fixés au départ. En cas d’annulation avant échéance, les ressources payées retournent à cette colonie et le journal conserve l’ordre annulé.
 
 L’Induction résonante ajoute 6 % de puissance de fusion par niveau. La Catalyse plasmatique améliore la production des mines de 0,8 % en alliage, 0,5 % en silice et 0,4 % en volatils par niveau. Le Guidage ionique réduit de 3 % les coûts de démolition par niveau jusqu’à 60 %.

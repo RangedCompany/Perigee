@@ -266,12 +266,12 @@ test("hachure un chantier sans réserves et le démarre après mise en file", as
   await page.goto("/#facilities");
   await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
   await page.getByRole("link", {name: "Installations", exact: true}).click();
-  await expect(page.getByRole("button", {name: "Institut des sciences · niveau 0"}).locator(".tile-funding")).toHaveCount(0);
+  await expect(page.getByRole("button", {name: "Institut des sciences · niveau 0"}).locator(".tile-stripes")).toHaveCount(0);
   await request.post(`${address}/build`, {data: {colony, building: "institute", level: 1}});
   const before = await (await request.post(`${address}/advance`, {data: {seconds: 95}})).json();
   const institute = page.getByRole("button", {name: "Institut des sciences · niveau 1"});
   await expect(institute).toHaveAccessibleDescription("Réserves insuffisantes pour démarrer.");
-  await expect(institute.locator(".tile-funding")).toHaveCSS("background-image", /repeating-linear-gradient/);
+  await expect(institute.locator(".tile-stripes")).toHaveCSS("background-image", /repeating-linear-gradient/);
   await institute.screenshot({path: testInfo.outputPath("institut-hachure.png")});
   const quickAdd = page.getByRole("button", {name: "Mise en file rapide de Institut des sciences vers le niveau 2"});
   await expect(quickAdd).toBeEnabled();
@@ -314,7 +314,10 @@ test("construit l’institut puis annule et termine une recherche illustrée", a
   await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
   await page.getByRole("link", {name: "Recherche", exact: true}).click();
   await expect(page.locator(".research-groups .building-tile")).toHaveCount(16);
+  await expect(page.locator(".research-groups .tile-stripes")).toHaveCount(16);
   const optics = page.getByRole("button", {name: "Optique cohérente", exact: true});
+  await expect(optics).toHaveAccessibleDescription("Institut des sciences niveau 1 requis.");
+  await expect(optics.locator(".tile-stripes")).toHaveCSS("background-image", /repeating-linear-gradient/);
   await optics.click();
   const launch = page.getByRole("button", {name: "Rechercher le niveau 1"});
   await expect(launch).toBeDisabled();
@@ -326,6 +329,7 @@ test("construit l’institut puis annule et termine une recherche illustrée", a
 
   await page.getByRole("link", {name: "Recherche", exact: true}).click();
   await optics.click();
+  await expect(optics.locator(".tile-stripes")).toHaveCount(0);
   const image = page.getByRole("region", {name: "Fiche de recherche"}).locator("img");
   await expect(image).toHaveAttribute("src", "/media/assets/research/optics.webp");
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
