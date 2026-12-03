@@ -22,8 +22,14 @@ La fonderie coûte 95 alliages et 30 silices au niveau 1, puis 142 et 45 au nive
 
 La fiche affiche le gain nominal du prochain niveau, à rendement réglé et avec énergie suffisante. Si l’amélioration dégrade le bilan et le laisse en déficit, la fiche affiche le déficit total prévu, arrondi par excès au dixième. L’avertissement n’altère ni le prix ni la disponibilité du chantier.
 
-Une démolition vers le niveau `n` reprend la formule de coût au niveau cible, y compris l’exposant −1 pour revenir au niveau 0. Le calcul utilise les coûts et coefficients de Périgée. La réduction par la technologie Ions reste hors simulation. La durée repose sur le niveau démonté.
+Une démolition vers le niveau `n` reprend la formule de coût au niveau cible, y compris l’exposant −1 pour revenir au niveau 0. Le Guidage ionique réduit le prix de 3 % par niveau avant l’arrondi, jusqu’à 60 %. La durée repose sur le niveau démonté.
 
 Le délai de remplissage est le plafond de `(capacité − stock exact) × 3 600 000 / production horaire` en millisecondes simulées. Il vaut zéro quand la réserve atteint le plafond. Un débit nul donne un délai indéterminé lorsque la réserve manque de ressources. Les taux de l’infobulle sont affichés jusqu’au millième.
 
 La puissance nominale du réacteur est `30 × niveau × (21/20)^niveau`, modulée par son rendement et les coefficients de production énergétique. Sa consommation horaire est `plafond(10 × niveau × (11/10)^niveau) × rendement × vitesse générale × vitesse économique`. Le moteur soustrait cette consommation à la production de volatils. Si le stock s’épuise, il intègre séparément les périodes avant et après épuisement. À stock nul, il calcule la puissance maximale dont la consommation reste couverte par la production de volatils, en tenant compte de la puissance nécessaire à la station.
+
+## Recherche v1
+
+Chaque ressource coûte `plancher(coût de base × multiplicateur^(niveau − 1))`. La durée est calculée en millisecondes à partir de la somme des trois ressources. La formule est `plafond(3 600 000 × somme / (900 × (1 + niveaux d’institut cumulés) × vitesse générale × vitesse de recherche))`, avec un minimum de 1 000 ms.
+
+La Gravimétrie de rupture a un coût de zéro en ressources. Elle demande une puissance nette de `plancher(180 000 × 2,6^(niveau − 1))` à l’instant du lancement.

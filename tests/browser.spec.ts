@@ -272,3 +272,43 @@ test("abrège les stocks et conserve leur valeur exacte au survol", async ({page
   await reserve.hover();
   await expect(page.getByRole("tooltip")).toContainText(exact);
 });
+
+test("construit l’institut puis annule et termine une recherche illustrée", async ({page, request}, testInfo) => {
+  const {id} = await (await request.post("/api/universes", {
+    data: {name: "Institut orbital", seed: "spectre", mode: "custom", settings: {research_speed: 20}},
+  })).json();
+  const address = `/api/universes/${id}`;
+  await request.post(`${address}/clock`, {data: {paused: true, rate: 1}});
+  await page.goto("/#research");
+  await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
+  await page.getByRole("link", {name: "Recherche", exact: true}).click();
+  await expect(page.locator(".research-groups .building-tile")).toHaveCount(16);
+  const optics = page.getByRole("button", {name: "Optique cohérente", exact: true});
+  await optics.click();
+  const launch = page.getByRole("button", {name: "Rechercher le niveau 1"});
+  await expect(launch).toBeDisabled();
+  await page.getByRole("link", {name: /Institut des sciences/}).click();
+  await page.getByRole("button", {name: "Institut des sciences · niveau 0", exact: true}).click();
+  await page.getByRole("button", {name: "Construire Institut des sciences niveau 1", exact: true}).click();
+  await expect(page.getByText("Niveau 1 en construction")).toBeAttached();
+  await request.post(`${address}/advance`, {data: {seconds: 95}});
+
+  await page.getByRole("link", {name: "Recherche", exact: true}).click();
+  await optics.click();
+  const image = page.getByRole("region", {name: "Fiche de recherche"}).locator("img");
+  await expect(image).toHaveAttribute("src", "/media/assets/research/optics.webp");
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await launch.click();
+  await expect(page.getByRole("progressbar", {name: "Progression de la recherche"})).toBeVisible();
+  await page.getByRole("button", {name: "Annuler la recherche"}).click();
+  await expect(page.getByText("Optique cohérente · niv. 1 · Annulée")).toBeVisible();
+  await launch.click();
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath("recherche.png")});
+  await request.post(`${address}/advance`, {data: {seconds: 43}});
+  await expect(page.getByText("Optique cohérente · niv. 1 · Terminée")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Optique cohérente · niv. 1 · Terminée")).toBeVisible();
+  await page.setViewportSize({width: 390, height: 844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});

@@ -29,4 +29,6 @@ Playwright vérifie aussi le chargement du panorama, la sélection d’une vigne
 
 Playwright contrôle la construction rapide, la mise en file, les bastions sous les mines et la progression visible après une avance de l’horloge puis un rechargement. Une démolition affiche sa propre progression jusqu’à l’achèvement.
 
+Pour la recherche, Vitest vérifie le débit et le remboursement uniques, le règlement hors ligne, l’éligibilité des instituts distants, l’application du bonus à l’échéance, le seuil de puissance et le prix des démolitions. Playwright construit l’institut, ouvre la fiche illustrée de l’Optique cohérente, annule et relance l’étude, puis retrouve son achèvement après rechargement.
+
 La validation initiale sous Windows a aussi vérifié l’ouverture depuis `START.bat`, la copie SQLite pendant une partie, l’arrêt, la restauration dans une base de test et la reprise d’un chantier avec ses coûts et réserves.

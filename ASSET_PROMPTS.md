@@ -8,5 +8,6 @@ Les textes complets sont conservés dans le champ `prompt` du [manifeste](ASSET_
 4. **Bastions**. Dépôt d’alliage, compartiments de silice et cuves de volatils. Trois fichiers 16:9, 1200 × 675.
 5. **Plateau de la colonie**. Panorama 3:1. Installations modulaires sur un plateau de basalte glacé.
 6. **Ancien bastion logistique**. Sas de fret encastré dans une falaise et éclairé à l’ambre.
+7. **Recherche et institut**. Seize technologies et un institut scientifique, chacun illustré par un sujet autonome sur fond bleu nuit.
 
 Enregistrer le PNG dans le chemin `file` attribué, puis lancer `npm run assets -- aster` ou donner plusieurs identifiants. Le script contrôle les dimensions et la transparence demandée, et écrit les versions WebP optimisée et miniature. Passer le statut à Integrated après copie des fichiers et redémarrage du serveur, puis à Validated après contrôle dans le navigateur.

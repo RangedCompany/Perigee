@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { ConstructionOperation, Job, Mode, Settings } from "../shared/index.js";
+import type { ConstructionOperation, Job, Mode, ResearchPayload, Settings } from "../shared/index.js";
 
 export const universes = sqliteTable("universe", {
   id: integer().primaryKey(),
@@ -12,6 +12,8 @@ export const universes = sqliteTable("universe", {
   wall_ms: integer().notNull(),
   rate: integer().notNull().default(1),
   paused: integer({mode: "boolean"}).notNull().default(false),
+  research_version: integer().notNull().default(1),
+  research_levels: text({mode: "json"}).$type<Record<string, number>>().notNull().default({}),
 });
 
 export const colonies = sqliteTable("colony", {
@@ -44,7 +46,7 @@ export const events = sqliteTable("event", {
   colony_id: integer().notNull().references(() => colonies.id),
   due_ms: integer().notNull(),
   kind: text().notNull(),
-  payload: text({mode: "json"}).$type<Job["payload"]>().notNull(),
+  payload: text({mode: "json"}).$type<Job["payload"] | ResearchPayload>().notNull(),
   status: text().$type<Job["status"]>().notNull().default("pending"),
   resolved_ms: integer(),
 });

@@ -15,6 +15,8 @@ Consultation le **2 décembre 2026**. La version **13.2.0-r3** a été annoncée
 
 ## Accès et vérification
 
+- Le 3 décembre, le catalogue standard a été relevé dans l’extrait indexé du [wiki Research](https://ogame.fandom.com/wiki/Research) et recoupé avec le [guide des recherches hébergé par Gameforge](https://board.en.ogame.gameforge.com/index.php?postID=5278329&thread%2F547031-researches-guide%2F=). Ces références éclairent les fonctions générales et la progression. Le [registre de recherche de Périgée](packages/game-data/research.ts) fixe les coûts, coefficients et paliers du jeu.
+
 - [Entrée officielle](https://ogame.gameforge.com/) redirigée vers le portail Gameforge, sans texte exploitable lors de l’ouverture. Les annonces publiques de Gameforge ont pu être consultées.
 - [Fandom](https://ogame.fandom.com/wiki/OGame_Wiki), [guide français de formules](https://board.fr.ogame.gameforge.com/index.php?postID=11765361&thread%2F710820-options-formules%2F=) et [FAQ originale des formes de vie](https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/) indisponibles via l’accès web utilisé. La copie de la FAQ sur le forum anglais a été consultée.
 - La racine [ogame.life](https://ogame.life/) a échoué à l’ouverture directe. Son article sur les formes de vie était accessible.

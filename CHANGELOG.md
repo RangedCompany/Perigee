@@ -1,5 +1,11 @@
 # Historique
 
+## Recherche v1
+
+- Institut des sciences, catalogue de 16 technologies originales, fiches illustrées et liens entre prérequis et débouchés.
+- Recherche commune à l’univers, paiement local, annulation, historique et reprise hors ligne.
+- Bonus de fusion, de démolition et de production minière, instituts en réseau et seuil gravimétrique.
+
 ## Équilibrage économique v3
 
 - Coefficients de coûts harmonisés pour les nouveaux univers. Les parties v1 et v2 gardent leur économie et leurs chantiers.

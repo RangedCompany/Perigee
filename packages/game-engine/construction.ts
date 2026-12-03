@@ -1,9 +1,10 @@
-import { accrue, constructionCost, constructionTime, HOUR, produceStocks, productionTimeline, storageCapacity } from "../formulas/index.js";
+import { accrue, constructionCost, constructionTime, HOUR, produceStocks, productionTimeline, storageCapacity,
+  type EconomySite } from "../formulas/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import type { Registry } from "../game-data/index.js";
 import { MAX_MS, type Building, type ConstructionOperation, type Settings } from "../shared/index.js";
 
-type Site = {position: number; temperature: number; percentages: Record<string, number>; fields: number};
+type Site = EconomySite & {percentages: Record<string, number>; fields: number};
 export type Cursor = {time: number | null; levels: Record<string, number>; stocks: Fraction[]};
 const resourceNames = ["alliage", "silice", "volatils"];
 const amount = new Intl.NumberFormat("fr-FR");
@@ -16,7 +17,7 @@ export function quote(rules: Registry, settings: Settings, site: Site, cursor: C
   const level = current + (build ? 1 : -1);
   const pricedLevel = build ? level : Math.max(1, current);
   const validLevel = level >= Number(build) && level <= building.maxLevel;
-  const cost = validLevel ? constructionCost(building, level, settings, operation) : building.baseCosts.map(() => 0n);
+  const cost = validLevel ? constructionCost(building, level, settings, operation, site.research) : building.baseCosts.map(() => 0n);
   const duration = constructionTime(rules, building, pricedLevel, levels.fabricator ?? 0, settings);
   let reason: string | null = null;
   if (level < 0) reason = "Aucun niveau à démolir.";

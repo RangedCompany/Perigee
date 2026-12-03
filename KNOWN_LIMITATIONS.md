@@ -1,6 +1,6 @@
 # Limitations connues
 
-- Périgée dispose d’une colonie initiale et de six bâtiments constructibles. Les extensions listées dans la [matrice](FEATURE_MATRIX.md) sont en attente.
+- Périgée dispose d’une colonie initiale, de bâtiments constructibles et de recherches. Les débouchés de flotte, de combat et d’expédition sont annoncés sur les fiches. Leur état figure dans la [matrice](FEATURE_MATRIX.md).
 - La simulation économique est originale. Le relevé du jeu commercial couvre plusieurs domaines mais demeure partiel, notamment pour les probabilités et mécanismes de serveur. L’étude n’a pas utilisé de session authentifiée.
 - Les dimensions influencent la colonie initiale. La création et la navigation de plusieurs colonies restent à développer.
 - Le snapshot d’un univers regroupe ses colonies. Une partie peuplée devra paginer le journal et les colonies et limiter les offres aux surfaces actives.

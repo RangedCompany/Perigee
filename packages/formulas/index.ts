@@ -1,4 +1,5 @@
 import type { Registry } from "../game-data/index.js";
+import { researchRegistry } from "../game-data/research.js";
 import type { Building, Settings } from "../shared/index.js";
 import { Fraction } from "./fraction.js";
 import { calculateCost, calculateDemolitionCost } from "./cost.js";
@@ -9,11 +10,18 @@ const exact = Fraction.parse;
 const lesser = (a: Fraction, b: Fraction) => a.lessThan(b) ? a : b;
 const override = (settings: Settings, id: string, key: "cost" | "speed" | "output") =>
   exact(settings.overrides[id]?.[key] ?? "1");
+export type EconomySite = {position: number; temperature: number;
+  research?: {version: number; levels: Record<string, number>}};
 
-export function constructionCost(entry: Building, level: number, settings: Settings, operation: "build" | "demolish" = "build") {
+export function constructionCost(entry: Building, level: number, settings: Settings, operation: "build" | "demolish" = "build",
+  research?: EconomySite["research"]) {
   const multiplier = exact(settings.building_cost).multiply(override(settings, entry.id, "cost"));
-  const calculate = operation === "demolish" ? calculateDemolitionCost : calculateCost;
-  return calculate(entry, level, multiplier);
+  if (operation === "build") return calculateCost(entry, level, multiplier);
+  const ionLevel = research?.levels.ions ?? 0;
+  if (!research || !ionLevel) return calculateDemolitionCost(entry, level, multiplier);
+  const {percentPerLevel, maxPercent} = researchRegistry(research.version).demolitionDiscount;
+  const discount = Math.min(maxPercent, ionLevel * percentPerLevel);
+  return calculateDemolitionCost(entry, level, multiplier.multiply(F(100 - discount, 100)));
 }
 
 export function constructionTime(rules: Registry, entry: Building, level: number, workshop: number, settings: Settings) {
@@ -43,7 +51,7 @@ export function storageCapacity(rules: Registry, settings: Settings, levels: Rec
   });
 }
 
-export function economy(rules: Registry, settings: Settings, colony: {position: number; temperature: number},
+export function economy(rules: Registry, settings: Settings, colony: EconomySite,
   levels: Record<string, number>, percentages: Record<string, number>, fuelAvailable = true) {
   let generated = F(rules.base_power);
   let fusionPower = F(0);
@@ -74,6 +82,15 @@ export function economy(rules: Registry, settings: Settings, colony: {position: 
   const powerFactor = exact(settings.power_output);
   generated = generated.multiply(powerFactor);
   fusionPower = fusionPower.multiply(powerFactor);
+  if (colony.research) {
+    const bonuses = researchRegistry(colony.research.version);
+    const induction = colony.research.levels.induction ?? 0;
+    const catalysis = colony.research.levels.catalysis ?? 0;
+    fusionPower = fusionPower.multiply(F(100 + bonuses.fusionBonus * induction, 100));
+    industry.forEach((output, index) => {
+      industry[index] = output.multiply(F(1000 + bonuses.miningBonuses[index] * catalysis, 1000));
+    });
+  }
   demand = demand.multiply(exact(settings.power_demand));
   const tempo = exact(settings.global_speed).multiply(exact(settings.economy_speed));
   const nominalFuel = fuelDemand.multiply(tempo);
@@ -117,7 +134,7 @@ export function accrue(stocks: Fraction[], hourly: Fraction[], capacity: bigint[
   });
 }
 
-export function productionTimeline(rules: Registry, settings: Settings, colony: {position: number; temperature: number},
+export function productionTimeline(rules: Registry, settings: Settings, colony: EconomySite,
   levels: Record<string, number>, percentages: Record<string, number>, stocks: Fraction[]) {
   const first = economy(rules, settings, colony, levels, percentages, stocks[2].numerator > 0n);
   if (first.hourly[2].numerator >= 0n) return [{start: F(0), stop: null, stocks, ...first}];
@@ -127,7 +144,7 @@ export function productionTimeline(rules: Registry, settings: Settings, colony: 
   return [{start: F(0), stop: depletion, stocks, ...first}, {start: depletion, stop: null, stocks: after, ...sustainable}];
 }
 
-export function produceStocks(rules: Registry, settings: Settings, colony: {position: number; temperature: number},
+export function produceStocks(rules: Registry, settings: Settings, colony: EconomySite,
   levels: Record<string, number>, percentages: Record<string, number>, stocks: Fraction[], elapsed: number) {
   const time = F(elapsed);
   const timeline = productionTimeline(rules, settings, colony, levels, percentages, stocks);

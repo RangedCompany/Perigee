@@ -43,3 +43,11 @@ test("la v3 reprend tous les bâtiments et coûts de départ de la v2", () => {
     alloy_vault: [2000n, 0n, 0n], silica_vault: [2000n, 1000n, 0n], volatile_vault: [2000n, 2000n, 0n],
   });
 });
+
+test("le guidage ionique réduit le coût avant l’arrondi, jusqu’au plafond", () => {
+  const settings = settingsFor("standard", {});
+  const foundry = currentRules.buildings.find(item => item.id === "foundry")!;
+  expect(constructionCost(foundry, 0, settings, "demolish", {version: 1, levels: {ions: 1}})).toEqual([61n, 19n, 0n]);
+  expect(constructionCost(foundry, 0, settings, "demolish", {version: 1, levels: {ions: 40}})).toEqual([25n, 8n, 0n]);
+  expect(constructionCost(foundry, 1, settings, "build", {version: 1, levels: {ions: 40}})).toEqual([95n, 30n, 0n]);
+});

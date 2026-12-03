@@ -7,7 +7,7 @@ Le profil **Standard** propose **Classique ×1** et **Hubble FR**. Le second rep
 | Classique ×1 | ×1 | ×1 | ×1 / ×1 / ×1 | ×1 | 163 |
 | Hubble FR | ×10 | ×20 | ×5 / ×5 / ×5 | ×0,5 | 233 |
 
-Gameforge publie pour Hubble une économie ×10 et un diviseur de recherche de 2 supplémentaire, soit ×20 en valeur affichée. Les coefficients de recherche, de flotte et de carburant sont sauvegardés et visibles dès la création. Ils seront appliqués par les systèmes concernés lorsqu’ils seront jouables. Le [relevé des sources](SOURCES.md) distingue les valeurs vérifiées des plages indicatives des guides.
+Gameforge publie pour Hubble une économie ×10 et un diviseur de recherche de 2 supplémentaire, soit ×20 en valeur affichée. Dans Périgée, la durée de recherche utilise directement le facteur de recherche multiplié par la vitesse générale. Les facteurs de flotte et de carburant seront appliqués par les systèmes concernés lorsqu’ils seront jouables. Le [relevé des sources](SOURCES.md) distingue les valeurs vérifiées des plages indicatives des guides.
 
 | Réglage | Portée | Valeur initiale |
 |---|---|---|

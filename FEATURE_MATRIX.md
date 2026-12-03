@@ -1,6 +1,6 @@
 # Matrice des fonctionnalités
 
-État de Périgée au 2 décembre 2026. **Testée** indique une vérification automatisée. **Vérifiée** indique un parcours réel dans le navigateur ou via le script Windows concerné. **Documentée** désigne un sujet relevé ou conçu. **À implémenter**, **À documenter**, **En développement**, **Implémentée**, **Approximation** et **Bloquée** s’ajoutent selon l’avancement. Les règles originales exécutées ne constituent pas des approximations des valeurs officielles.
+État de Périgée au 3 décembre 2026. **Testée** indique une vérification automatisée. **Vérifiée** indique un parcours réel dans le navigateur ou via le script Windows concerné. **Documentée** désigne un sujet relevé ou conçu. **À implémenter**, **À documenter**, **En développement**, **Implémentée**, **Approximation** et **Bloquée** s’ajoutent selon l’avancement. Les règles originales exécutées ne constituent pas des approximations des valeurs officielles.
 
 | Domaine | Fonctionnalités | Statut |
 |---|---|---|
@@ -12,10 +12,10 @@
 | Multiplicateurs | Préréglages Classique ×1 et Hubble FR, économie liée à la production et aux chantiers à partir de la v2, options locales indépendantes | Vérifiée |
 | Coûts | Coefficients v3 par bâtiment, devis et prix payés exacts, registres v1/v2 conservés | Testée |
 | Multiplicateurs | Recherche, trois catégories de flotte et carburant, valeurs configurables et sauvegardées | Vérifiée |
-| Paramètres futurs | Application des vitesses de recherche et de flotte, carburant, formes de vie, nourriture, population, fret, expéditions, événements, bots et bonus | À implémenter |
+| Paramètres futurs | Application des vitesses de flotte, carburant, formes de vie, nourriture, population, fret, expéditions, événements, bots et bonus | À implémenter |
 | Paramètres futurs | Ressources et technologies initiales, circularité, protections, pillage, débris, réparation, lunes, colonisation, activation des systèmes | À implémenter |
 | Vue de commandement | Ressources, rendement énergétique, planète, coordonnées et télémétrie, file de chantier, historique et comptes à rebours | Vérifiée |
-| Vue de commandement | Sélection multi-planètes et lunes, mouvements et alertes de flotte, files de recherches et d’unités | À implémenter |
+| Vue de commandement | Sélection multi-planètes et lunes, mouvements et alertes de flotte, file d’unités | À implémenter |
 | Économie | Production de base, industrie, rendement par bâtiment, position, température, modulation et plafonds de stockage | Testée |
 | Interface de développement | Galerie illustrée, fiche agrandie, progression sur les vignettes, construction rapide, bastions sous les mines, gains et avertissement énergétique | Vérifiée |
 | Économie avancée | Réacteur de fusion et consommation de volatils, y compris à l’épuisement du stock | Testée |
@@ -23,7 +23,8 @@
 | Bâtiments | Prérequis, parcelles, file de dix, coût total, prévision des réserves et remboursement | Vérifiée |
 | Bâtiments | Trois bastions spécialisés, démolition par niveau dans la file et libération de parcelle | Vérifiée |
 | Bâtiments | Files multiples, installations scientifiques et militaires, extension de surface, structures lunaires | À implémenter |
-| Recherche | Dépendances et effets scientifiques, industriels, de navigation, de détection et militaires | À implémenter |
+| Recherche | Institut, registre de 16 technologies, arbre des prérequis, annulation et rattrapage, effets économiques et réseau d’instituts | Vérifiée |
+| Recherche | Effets et débouchés de flotte, combat, colonisation, renseignement et expédition | À implémenter |
 | Vaisseaux | Registre de vaisseaux, production, structure, bouclier, armement, capacités, propulsion, consommation, rôles | À implémenter |
 | Défenses | Batteries, boucliers, interception, construction, plafonds, réparation et débris | À implémenter |
 | Univers | Galaxie navigable, systèmes, positions libres et colonies sauvegardées | Vérifiée |
@@ -43,7 +44,7 @@
 | Administration | Édition des paramètres, déclenchements, simulateur, inspection de décisions, file, erreurs, import/export et réinitialisation en interface | À implémenter |
 | Art | Manifeste, placeholders, destinations, prompts et préparation WebP | Testée |
 | Art | Neuf illustrations originales de bâtiments générées et intégrées | Vérifiée |
-| Art | Illustration finale d’Aster et lots des futurs systèmes | À implémenter |
+| Art | Illustrations originales de l’institut et des 16 technologies | Implémentée |
 | Performance | Worker SQLite et rattrapage, un réveil partagé, curseur de production par colonie | Testée |
 | Performance | Galaxie multi-milliers de joueurs, combats et IA dans des Workers de calcul, pagination des vues | À implémenter |
 | Packaging | Lancement Windows et préparation Electron | Documentée |

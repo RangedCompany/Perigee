@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CONSTRUCTION_LIMIT, type Action, type Asset, type BuildingEffect, type Colony, type GalaxySystem,
-  type Offer, type Snapshot, type World, type WorldSummary } from "../../packages/shared/index.js";
+  type Offer, type ResearchOffer, type Snapshot, type World, type WorldSummary } from "../../packages/shared/index.js";
 import { serverFactors, universePresets, type PresetId } from "../../packages/game-data/universe-presets.js";
 import { compactAmount, exactAmount as qty } from "./amount.js";
 import "./style.css";
@@ -21,7 +21,7 @@ const dimensions = [["galaxies", "Galaxies", 9, 1, 99], ["systems", "Systèmes p
   ["offline_limit_hours", "Plafond hors ligne (h)", "", 1, 8760]] as const;
 const links = [
   ["overview", "◈", "Vue orbitale"], ["industry", "▥", "Ressources"], ["facilities", "⌂", "Installations"],
-  ["production", "≡", "Rendements"], ["galaxy", "✧", "Galaxie"], ["journal", "≋", "Journal"],
+  ["production", "≡", "Rendements"], ["research", "⌬", "Recherche"], ["galaxy", "✧", "Galaxie"], ["journal", "≋", "Journal"],
   ["admin", "⌁", "Console"], ["setup", "+", "Nouvel univers"],
 ] as const;
 type Send = (action: Action, data: Record<string, unknown>) => void;
@@ -184,7 +184,8 @@ function Overview({snapshot, colony, art, sampled, send}: {
   snapshot: Snapshot; colony: Colony; art: Asset[]; sampled: number; send: Send;
 }) {
   const fields = Object.values(colony.levels).reduce((total, level) => total + level, 0);
-  const now = useSimulatedTime(snapshot.universe, sampled, Boolean(colony.construction || colony.queued.some(job => job.start_ms !== null)));
+  const now = useSimulatedTime(snapshot.universe, sampled,
+    Boolean(snapshot.research.active || colony.construction || colony.queued.some(job => job.start_ms !== null)));
   return <>
     <section className="hero"><div className="planet" aria-hidden="true"><Picture art={art} id="aster" type="optimized" /></div>
       <div className="hero-copy"><p className="eyebrow">Vue orbitale · {snapshot.universe.name}</p>
@@ -202,10 +203,105 @@ function Overview({snapshot, colony, art, sampled, send}: {
     <section className="panel inset"><h2>Multiplicateurs d’univers</h2>
       <Multipliers values={snapshot.universe.settings} />
       {snapshot.universe.rule_version === 1 && <p className="detail">Règles v1 · l’économie accélère uniquement la production.</p>}
-      <p className="detail">Les coefficients de recherche, de flotte et de carburant sont enregistrés pour les systèmes à venir.</p>
+      <p className="detail">Les coefficients de flotte et de carburant sont enregistrés pour les systèmes à venir.</p>
     </section>
+    {snapshot.research.active && <ResearchProgress snapshot={snapshot} now={now} />}
     <Queue colony={colony} now={now} send={send} showResourceLink />
   </>;
+}
+
+const researchGroups = {industry: "Sciences appliquées", navigation: "Propulsion et transit",
+  logistics: "Exploration et coordination", defense: "Systèmes tactiques"};
+
+function ResearchProgress({snapshot, now, cancel, busy}: {
+  snapshot: Snapshot; now: number; cancel?: () => void; busy?: boolean;
+}) {
+  const active = snapshot.research.active;
+  if (!active) return null;
+  const name = snapshot.colonies[0]?.research_offers.find(item => item.id === active.technology)?.name;
+  const origin = snapshot.colonies.find(item => item.id === active.colony_id)?.name;
+  return <section className="panel research-progress"><h2>Recherche en cours</h2>
+    <div className="queue-body">
+      <div><strong>{name} · niv. {active.level}</strong><small>{origin}</small></div>
+      <time className="countdown">{duration(active.due_ms - now)}</time>
+      {cancel ? <button className="quiet" disabled={busy} onClick={cancel}>Annuler la recherche</button>
+        : <a href="#research">Ouvrir la recherche ↗</a>}
+      <progress aria-label="Progression de la recherche" max={active.due_ms - active.start_ms}
+        value={Math.max(0, Math.min(now, active.due_ms) - active.start_ms)} />
+    </div>
+  </section>;
+}
+
+function ResearchView({snapshot, colony, art, sampled, send, busy}: {
+  snapshot: Snapshot; colony: Colony; art: Asset[]; sampled: number; send: Send; busy: boolean;
+}) {
+  const [selected, select] = useState(colony.research_offers[0].id);
+  const detail = useRef<HTMLElement>(null);
+  const {active, levels, history} = snapshot.research;
+  const now = useSimulatedTime(snapshot.universe, sampled, Boolean(active));
+  const byId = new Map(colony.research_offers.map(item => [item.id, item]));
+  const offer = byId.get(selected) ?? colony.research_offers[0];
+  const required = Object.entries(offer.requires);
+  const unlocks = colony.research_offers.filter(item => Object.hasOwn(item.requires, offer.id));
+  const institute = colony.levels.institute ?? 0;
+  const atMax = offer.level > offer.maxLevel;
+  return <div className="building-gallery research-gallery">
+    <section id="research-detail" className="panel building-stage" aria-label="Fiche de recherche" ref={detail}>
+      <div className="stage-header"><h1>Recherche</h1><a href="#facilities">Institut des sciences · niv. {institute} ↗</a></div>
+      <div className="building-detail">
+        <div className="building-portrait"><Picture art={art} id={offer.id} type="optimized" /></div>
+        <div className="building-info">
+          <div className="building-title"><h2>{offer.name}</h2><span className="building-level">Niv. {levels[offer.id] ?? 0}</span></div>
+          <p>{offer.description}</p>
+          <ul className="research-requirements" aria-label="Prérequis">
+            <li data-met={institute >= offer.instituteLevel}>Institut des sciences niv. {offer.instituteLevel}</li>
+            {required.map(([id, level]) => <li key={id} data-met={(levels[id] ?? 0) >= level}>
+              <button className="quiet" onClick={() => select(id)}>{byId.get(id)?.name} niv. {level}</button>
+            </li>)}
+          </ul>
+          {unlocks.length > 0 && <p className="building-note">{unlocks.map((item, index) => <span key={item.id}>
+            {index ? " · " : ""}Niv. {item.requires[offer.id]} requis pour <button className="research-link" onClick={() => select(item.id)}>
+              {item.name}</button></span>)}</p>}
+          {offer.outlook && <p className="building-note">Débouché prévu · {offer.outlook}</p>}
+          {!atMax && <>
+            <div className="card-metrics">
+              <time aria-label="Durée estimée">{duration(offer.duration_ms)}</time>
+              <span className="building-note">Coût ×{offer.costMultiplier.replace(".", ",")} par niveau
+                {offer.lab_level > institute && ` · Instituts cumulés ${offer.lab_level}`}</span>
+            </div>
+            {offer.power !== "0" ? <p><ResourceIcon resource="energy" /> Puissance nette requise · <Amount value={offer.power} /></p>
+              : <Cost values={offer.cost} label="Coût de la recherche" />}
+          </>}
+          <div className="card-actions">
+            {!atMax && <button disabled={busy || Boolean(offer.reason)}
+              onClick={() => send("research", {colony: colony.id, technology: offer.id, level: offer.level})}>
+              Rechercher le niveau {offer.level}</button>}
+            {offer.reason && <span className="building-note">{offer.reason}</span>}
+          </div>
+        </div>
+      </div>
+    </section>
+    <ResearchProgress snapshot={snapshot} now={now} busy={busy} cancel={active ? () =>
+      send("cancelResearch", {colony: active.colony_id, event: active.id}) : undefined} />
+    <div className="building-groups research-groups">
+      {(Object.entries(researchGroups) as [ResearchOffer["group"], string][]).map(([group, label]) =>
+        <section key={group} className="panel building-section" aria-label={label}><h2>{label}</h2>
+          <div className="building-tiles">{colony.research_offers.filter(item => item.group === group).map(item =>
+            <button type="button" className="building-tile" key={item.id} aria-pressed={item.id === selected}
+              onClick={() => {
+                select(item.id);
+                if ((detail.current?.getBoundingClientRect().bottom ?? 0) <= 0) detail.current?.scrollIntoView();
+              }} aria-label={item.name} aria-controls="research-detail">
+              <Picture art={art} id={item.id} /><span className="tile-label">{item.name}</span>
+              <span className="tile-level">{levels[item.id] ?? 0}</span>
+            </button>)}</div>
+        </section>)}
+    </div>
+    {history.length > 0 && <section className="panel"><h2>Historique des recherches</h2>
+      <ul className="research-history">{history.map(job => <li key={job.id}>{byId.get(job.technology)?.name} · niv. {job.level}
+        {" · "}{job.status === "completed" ? "Terminée" : "Annulée"}</li>)}</ul>
+    </section>}
+  </div>;
 }
 
 function ProductionControl({colony, building, saved, send}: {colony: number; building: Offer; saved: number; send: Send}) {
@@ -685,7 +781,7 @@ function App() {
       <div className="rail-footer"><span /> Simulation locale</div>
     </aside>
     <div className="deck"><Resources colony={colony} /><div id="notice" role="status">{error}</div>
-      <main aria-busy={loading} className={["industry", "facilities", "production"].includes(page) ? "development-view" : undefined}>
+      <main aria-busy={loading} className={["industry", "facilities", "production", "research"].includes(page) ? "development-view" : undefined}>
         {loading ? <p>Connexion au serveur local…</p> :
           page === "setup" || !state || !colony ? <Setup art={art} submit={data => void mutate("create", data)} showError={setError} busy={busy} /> :
           page === "overview" ? <Overview snapshot={state} colony={colony} art={art} sampled={sampled} send={send} /> :
@@ -693,6 +789,8 @@ function App() {
           page === "admin" ? <Admin snapshot={state} send={send} /> :
           page === "galaxy" ? <GalaxyView key={state.universe.id} world={state.universe} colony={colony} art={art} select={chooseColony} /> :
           page === "production" ? <ProductionView key={colony.id} world={state.universe} colony={colony} art={art} send={send} sampled={sampled} /> :
+          page === "research" ? <ResearchView key={state.universe.id} snapshot={state} colony={colony}
+            art={art} sampled={sampled} send={send} busy={busy} /> :
           <ConstructionView key={`${page}/${colony.id}`} world={state.universe} colony={colony} sampled={sampled} art={art} send={send}
             facilities={page === "facilities"} busy={busy} />}
       </main>

@@ -4,9 +4,9 @@ La migration est appliquée dans une transaction au démarrage. `PRAGMA user_ver
 
 | Table | Champs principaux | Contraintes |
 |---|---|---|
-| `universe` | ID, nom, graine, mode, version de règles, réglages JSON, temps simulé et ancre murale en millisecondes, vitesse temporaire, pause | Mode standard ou personnalisé. |
+| `universe` | ID, nom, graine, mode, versions de règles et de recherche, niveaux de recherche JSON, réglages, horloge | Mode standard ou personnalisé. |
 | `colony` | ID, univers, coordonnées, température, diamètre, parcelles, niveaux JSON, fractions de stock JSON, rendements JSON, curseur de production `last_ms` | Coordonnées uniques dans un univers. |
-| `event` | ID, univers, colonie, type, échéance en millisecondes, paramètres JSON, état, date de résolution | Index des échéances et contrainte partielle limitant les chantiers actifs à un par colonie. |
+| `event` | ID, univers, colonie, type, échéance en millisecondes, paramètres JSON, état, date de résolution | Un chantier actif par colonie et une recherche active par univers. |
 | `construction_queue` | Identifiant monotone, colonie, bâtiment | Les ordres non débités sont lus par identifiant. Le curseur `colony.construction_wake_ms` planifie le réveil si la tête attend des réserves. |
 
 Les éléments de coût et les stocks sont représentés en texte. Les montants fractionnaires sont stockés sous la forme `numérateur/dénominateur`. Les clés étrangères sont activées sur les connexions de simulation. Une résolution ou annulation conserve une ligne d’historique.
@@ -16,3 +16,5 @@ La migration 002 initialise chaque curseur de production au temps simulé déjà
 La migration 003 ajoute la file et le réveil des chantiers en attente. Un chantier déjà actif garde son événement, son coût et son échéance.
 
 La migration 004 ajoute le type d’ordre à la file. Les ordres antérieurs gardent le type construction. Les nouveaux événements mémorisent le type dans leur charge utile.
+
+La migration 005 ajoute le registre de recherche v1 et des niveaux initialement vides à chaque univers, ainsi que l’index d’unicité des recherches actives. Les coûts, niveaux et échéances des chantiers existants sont conservés.

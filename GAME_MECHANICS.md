@@ -23,3 +23,13 @@ Dans **Ressources**, les bastions se trouvent sous les mines. L’énergie a sa 
 Le **Réacteur de fusion** exige la station cryogénique de niveau 5. Au niveau 1 et à plein régime, il produit 31,5 unités d’énergie et consomme 11 volatils par heure à ×1. Le réglage **Rendements** agit sur les deux valeurs. À stock nul, la production de volatils disponible détermine la puissance que le réacteur peut maintenir.
 
 La console optionnelle commande l’horloge. Les profils standard et personnalisé sont propres à Périgée. Le choix du profil et de la console est sauvegardé par partie.
+
+## Recherche
+
+L’Institut des sciences occupe une parcelle par niveau. La vue **Recherche** présente quatre domaines et affiche, pour la colonie active, l’institut requis, les recherches préalables, le prochain coût, la durée et les technologies débloquées à chaque palier. Le registre de recherche v1 regroupe 16 technologies et fixe leurs coefficients, jusqu’au niveau 40.
+
+Les niveaux bénéficient à tout l’univers. Une recherche peut avancer en parallèle des chantiers. Son lieu d’origine et son délai sont fixés au départ. En cas d’annulation avant échéance, les ressources payées retournent à cette colonie et le journal conserve l’ordre annulé.
+
+L’Induction résonante ajoute 6 % de puissance de fusion par niveau. La Catalyse plasmatique améliore la production des mines de 0,8 % en alliage, 0,5 % en silice et 0,4 % en volatils par niveau. Le Guidage ionique réduit de 3 % les coûts de démolition par niveau jusqu’à 60 %.
+
+Le Relais synchrone ajoute un institut distant par niveau. Le réseau utilise les instituts les plus avancés parmi ceux qui atteignent le seuil de la recherche. La Gravimétrie de rupture exige une puissance nette locale au départ, après déduction de la consommation énergétique.

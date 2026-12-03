@@ -1,5 +1,5 @@
 export const MAX_MS = Number.MAX_SAFE_INTEGER;
-export const ACTIONS = ["build", "demolish", "cancel", "cancelQueued", "production", "clock", "advance"] as const;
+export const ACTIONS = ["build", "demolish", "cancel", "cancelQueued", "production", "research", "cancelResearch", "clock", "advance"] as const;
 export const CONSTRUCTION_LIMIT = 10;
 export type ConstructionOperation = "build" | "demolish";
 export type Action = typeof ACTIONS[number];
@@ -64,6 +64,22 @@ export interface Job {
   id: number; due_ms: number; payload: {building: string; level: number; cost: string[]; operation?: ConstructionOperation};
   status: "pending" | "completed" | "cancelled"; resolved_ms: number | null;
 }
+export type Technology = LevelCost & {
+  id: string; name: string; group: "industry" | "navigation" | "logistics" | "defense";
+  instituteLevel: number; requires: Record<string, number>;
+  baseCosts: Triple<number>; basePower: number; roundingMode: "floor"; costMultiplier: string;
+  description: string; outlook?: string;
+};
+export type ResearchOffer = Pick<Technology, "id" | "name" | "group" | "description" | "outlook" |
+  "requires" | "instituteLevel" | "costMultiplier" | "maxLevel"> & {
+  level: number; cost: string[]; power: string; duration_ms: number | null;
+  lab_level: number; reason: string | null;
+};
+export type ResearchJob = {
+  id: number; colony_id: number; due_ms: number; start_ms: number; technology: string;
+  level: number; cost: string[]; status: Job["status"]; resolved_ms: number | null;
+};
+export type ResearchPayload = Pick<ResearchJob, "technology" | "level" | "start_ms" | "cost">;
 export interface QueuedJob {
   id: number; building: string; level: number; cost: string[]; operation: ConstructionOperation;
   start_ms: number | null; due_ms: number | null; warning: string | null;
@@ -80,8 +96,12 @@ export interface Colony {
   power: {generated: string; demand: string; efficiency: number};
   buildings: Offer[]; construction: (Job & {start_ms: number}) | null;
   queued: QueuedJob[]; construction_total: string[]; history: Job[];
+  research_offers: ResearchOffer[];
 }
-export interface Snapshot { universe: World; colonies: Colony[] }
+export interface Snapshot {
+  universe: World; colonies: Colony[];
+  research: {version: number; levels: Record<string, number>; active: ResearchJob | null; history: ResearchJob[]};
+}
 export interface Asset {
   id: string; name: string; file: string; optimized: string; thumbnail: string;
   width: number; height: number; transparent: boolean;

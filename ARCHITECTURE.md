@@ -29,7 +29,9 @@ Le calculateur de coûts utilise les définitions du registre avant l’arrondi 
 ## Simulation
 
 - L’horloge monotone du processus avance à partir d’une ancre murale. Après redémarrage, la dernière date enregistrée permet le rattrapage.
-- Au démarrage, le Worker traite les échéances déjà dues. Un seul réveil couvre les fins de chantier et les têtes de file dont le financement est prévu. Chaque colonie déroule les échéances dans l’ordre chronologique. Les chantiers de colonies différentes ont des stocks indépendants.
+- Au démarrage, le Worker traite les échéances déjà dues. Un seul réveil couvre les fins de chantier et de recherche ainsi que les têtes de file dont le financement est prévu. Les chantiers de colonies différentes ont des stocks indépendants.
+- À la fin d’une recherche, les stocks de toutes les colonies sont intégrés jusqu’à son échéance avec les niveaux précédents. À échéance égale, les chantiers actifs d’identifiant inférieur sont réglés avant le changement technologique. La production suivante et les chantiers en attente utilisent les nouveaux rendements.
+- Le niveau de recherche appartient à l’univers. Le coût est débité dans la colonie de départ. Le Worker fixe l’échéance lors du lancement, traite les reprises et rembourse la colonie d’origine à l’annulation.
 - Chaque colonie a un curseur de production. Une résolution en arrière-plan charge les colonies concernées, règle leur économie par segments jusqu’à l’échéance, puis conserve l’état. Le snapshot REST rattrape le stock des colonies qu’il affiche.
 - L’horloge, les stocks, les niveaux et les événements sont modifiés dans la même transaction. Une annulation exige l’identifiant du chantier actif. Une construction exige le niveau proposé à la lecture.
 - Le snapshot expose le début du chantier actif. Le moteur le déduit de l’échéance et de la durée définie par les règles de la partie, avec le niveau d’atelier avant la fin du chantier. Le client utilise cette date et l’horloge simulée pour afficher la progression.
@@ -45,6 +47,8 @@ Le calculateur de coûts utilise les définitions du registre avant l’arrondi 
 | `GET /api/universes/{id}` | État, stocks et offres de construction calculés côté serveur. |
 | `POST /api/universes/{id}/build`, `/cancel`, `/production` | Démarrage, annulation et modulation du rendement. |
 | `POST /api/universes/{id}/cancelQueued` | Retrait d’un ordre en attente. |
+| `POST /api/universes/{id}/research` | Lance une étude avec `colony`, `technology` et le niveau `level` indiqué par l’offre. |
+| `POST /api/universes/{id}/cancelResearch` | Annule la recherche active à partir de `colony` et de l’identifiant `event`. |
 | `GET /api/universes/{id}/galaxy/{galaxy}/{system}` | Positions et colonies d’un système, dans les limites fixées par l’univers. |
 | `POST /api/universes/{id}/clock`, `/advance` | Pause, reprise, accélération temporaire et avance simulée. |
 | `WS /api/events` | Émet `universe.changed` avec l’identifiant de la partie. Le client relit l’état par REST. |
