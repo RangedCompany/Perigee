@@ -256,6 +256,37 @@ test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, re
   await expect(page.getByRole("table").getByRole("button", {name: "Aster"})).toBeVisible();
 });
 
+test("hachure un chantier sans réserves et le démarre après mise en file", async ({page, request}, testInfo) => {
+  const {id} = await (await request.post("/api/universes", {
+    data: {name: "Réserves du chantier", seed: "progression"},
+  })).json();
+  const address = `/api/universes/${id}`;
+  const paused = await (await request.post(`${address}/clock`, {data: {paused: true, rate: 1}})).json();
+  const colony = paused.colonies[0].id;
+  await page.goto("/#facilities");
+  await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
+  await page.getByRole("link", {name: "Installations", exact: true}).click();
+  await expect(page.getByRole("button", {name: "Institut des sciences · niveau 0"}).locator(".tile-funding")).toHaveCount(0);
+  await request.post(`${address}/build`, {data: {colony, building: "institute", level: 1}});
+  const before = await (await request.post(`${address}/advance`, {data: {seconds: 95}})).json();
+  const institute = page.getByRole("button", {name: "Institut des sciences · niveau 1"});
+  await expect(institute).toHaveAccessibleDescription("Réserves insuffisantes pour démarrer.");
+  await expect(institute.locator(".tile-funding")).toHaveCSS("background-image", /repeating-linear-gradient/);
+  await institute.screenshot({path: testInfo.outputPath("institut-hachure.png")});
+  const quickAdd = page.getByRole("button", {name: "Mise en file rapide de Institut des sciences vers le niveau 2"});
+  await expect(quickAdd).toBeEnabled();
+  await quickAdd.click();
+  await expect(page.getByRole("heading", {name: /File de construction 1 \/ 10/})).toBeVisible();
+  const queued = await (await request.get(address)).json();
+  expect(queued.colonies[0].stocks).toEqual(before.colonies[0].stocks);
+  const [job] = queued.colonies[0].queued;
+  expect(job).toMatchObject({building: "institute", level: 2});
+  expect(job.start_ms).toBeGreaterThan(queued.universe.simulated_ms);
+  const seconds = Math.ceil((job.start_ms - queued.universe.simulated_ms) / 1000);
+  await request.post(`${address}/advance`, {data: {seconds}});
+  await expect(page.getByRole("progressbar", {name: "Institut des sciences · construction vers le niveau 2"})).toBeVisible();
+});
+
 test("abrège les stocks et conserve leur valeur exacte au survol", async ({page, request}) => {
   const {id} = await (await request.post("/api/universes", {
     data: {name: "Grands montants", seed: "stocks", mode: "custom",

@@ -170,8 +170,8 @@ function Queue({colony, send, now, showResourceLink = false}: {
           <div className="queue-job"><strong title={name(job.building)}>{name(job.building)}</strong>
             <small title="Délai avant démarrage">{job.operation === "demolish" ? "▼ " : ""}Niv. {job.level} · {job.start_ms === null
               ? "En attente" : remaining(job.start_ms)}</small></div>
-          <div className="queue-actions">{job.warning && <span className="warning-icon queue-warning" title={job.warning}
-            role="img" aria-label={job.warning}>!</span>}
+          <div className="queue-actions">{job.warning && <span className="funding-stripes queue-warning" title={job.warning}
+            role="img" aria-label={job.warning} />}
           <button className="quiet queue-dismiss" aria-label={`Retirer ${name(job.building)} niveau ${job.level}`} title="Retirer"
             onClick={() => send("cancelQueued", {colony: colony.id, event: job.id})}>×</button></div>
         </li>)}
@@ -317,20 +317,29 @@ function ProductionControl({colony, building, saved, send}: {colony: number; bui
   </form>;
 }
 
+function fundingHint(colony: Colony, building: Offer) {
+  if (building.reason) return undefined;
+  if (building.cost.some((cost, index) => BigInt(cost) > BigInt(colony.stocks[index]))) {
+    return "Réserves insuffisantes pour démarrer.";
+  }
+  return building.funding_warning ? "Démarrage retardé selon les réserves prévues." : undefined;
+}
+
 function BuildButton({colony, building, send, busy, quick = false}: {
   colony: Colony; building: Offer; send: Send; busy: boolean; quick?: boolean;
 }) {
   if (building.legacy) return null;
-  const enqueue = Boolean(colony.construction || colony.queued.length || building.funding_warning);
+  const funding = fundingHint(colony, building);
+  const enqueue = Boolean(colony.construction || colony.queued.length || funding);
   const action = enqueue ? "Ajouter à la file" : "Construire";
   const label = `${action} ${building.name} niveau ${building.next_level}`;
-  const hint = building.reason ?? (building.funding_warning ? "Démarrage à vérifier" : undefined);
+  const hint = building.reason ?? funding;
   const quickLabel = `${enqueue ? "Mise en file rapide" : "Construction rapide"} de ${building.name} vers le niveau ${building.next_level}`;
   return <button type="button" className={quick ? "tile-build" : undefined} disabled={busy || Boolean(building.reason)}
-    aria-label={quick ? quickLabel : label} title={quick ? [label, hint].filter(Boolean).join(" · ") : hint}
+    aria-label={quick ? quickLabel : label} aria-description={hint}
+    title={quick ? [label, hint].filter(Boolean).join(" · ") : hint}
     onClick={() => send("build", {colony: colony.id, building: building.id, level: building.next_level})}>
     {quick ? (enqueue ? "+" : "↑") : enqueue ? "Ajouter" : "Construire"}
-    {quick && building.funding_warning && <span className="tile-build-warning" aria-hidden="true">!</span>}
   </button>;
 }
 
@@ -361,9 +370,6 @@ function BuildingActions({colony, building, send, busy}: {colony: Colony; buildi
       </span>}
       {!building.legacy && <div className="build-action" title={building.reason ?? undefined}>
         <BuildButton colony={colony} building={building} send={send} busy={busy} />
-        {building.funding_warning && <span className="warning-icon queue-warning" role="img"
-          title="Le chantier devra attendre les réserves ou la résolution de la file."
-          aria-label="Démarrage à vérifier">!</span>}
       </div>}
       {colony.levels[building.id] > 0 && demolition && <details className="demolition">
         <summary>Démolir un niveau</summary>
@@ -429,14 +435,17 @@ function BuildingGallery({title, colony, art, groups, actions, quickAction, now,
         <h2>{label}</h2>
         <div className="building-tiles">{items.map(building => {
           const level = colony.levels[building.id] ?? 0;
+          const funding = quickAction ? fundingHint(colony, building) : undefined;
           const job = colony.construction?.payload.building === building.id ? colony.construction : null;
           const remaining = job ? Math.max(0, job.due_ms - now) : 0;
           return <div className="building-tile-wrap" key={building.id}><button type="button" className="building-tile"
-            title={building.name} aria-label={`${building.name} · niveau ${level}`}
+            title={funding ? `${building.name} · ${funding}` : building.name}
+            aria-label={`${building.name} · niveau ${level}`} aria-description={funding}
             aria-pressed={selected?.id === building.id} aria-controls="building-stage"
             ref={element => {if (element) tiles.current.set(building.id, element); else tiles.current.delete(building.id);}}
             onClick={() => setSelectedId(building.id)}>
             <Picture art={art} id={building.id} />
+            {funding && <span className="funding-stripes tile-funding" aria-hidden="true" />}
             <span className="tile-label">{building.name}</span><strong className="tile-level" aria-hidden="true">{level}</strong>
           </button>
             {job && <div className="tile-construction">

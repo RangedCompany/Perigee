@@ -191,7 +191,10 @@ tbody tr { border-top: 1px solid var(--line); }
   padding: .05rem .2rem; background: #07111be8; border-radius: 3px; font-size: .83rem; }
 .tile-build { position: absolute; z-index: 1; top: .22rem; left: .22rem; min-width: 1.65rem; min-height: 1.65rem;
   padding: .05rem .25rem; line-height: 1; border-color: #375e63; }
-.tile-build-warning { margin-left: .2rem; color: #683912; }
+.funding-stripes {
+  background: repeating-linear-gradient(135deg, #edbb6570 0 3px, transparent 3px 8px);
+}
+.tile-funding { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .tile-construction { position: absolute; inset: 29% 0 auto; display: flex; flex-wrap: wrap; align-items: center;
   justify-content: center; gap: .05rem .35rem; padding: .09rem .25rem; background: #07111bee;
   color: var(--text); pointer-events: none; font-size: .77rem; line-height: 1.2; }
@@ -240,7 +243,7 @@ details ul { margin: .35rem 0; padding-left: 1rem; font-size: .82rem; }
 .queue-list li + li { border-top: 1px solid var(--line); }
 .construction-queue h2 { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
 .construction-queue h2 span { color: var(--muted); font: .85rem Consolas, monospace; }
-.queue-warning { color: #f0d998; }
+.queue-warning { width: 1.12rem; height: 1.12rem; flex-shrink: 0; border: 1px solid #977b48; border-radius: 3px; }
 .queue-total { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
   border-top: 1px solid var(--line); padding: .55rem 1rem; }
 .queue-total .costs { padding: 0; border: 0; }
@@ -267,7 +270,7 @@ details ul { margin: .35rem 0; padding-left: 1rem; font-size: .82rem; }
 .development-view .queue-job :is(strong, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .development-view .queue-list time { font-size: inherit; }
 .development-view .queue-actions { flex-direction: row; gap: .2rem; }
-.development-view .queue-actions .queue-warning { width: .9rem; height: .9rem; font-size: .62rem; }
+.development-view .queue-actions .queue-warning { width: .9rem; height: .9rem; }
 .development-view .queue-dismiss { width: 1.35rem; height: 1.35rem; }
 .development-view .queue-total { padding: .32rem .65rem; font-size: .79rem; }
 @media (min-width: 1060px) {
