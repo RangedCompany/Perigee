@@ -64,6 +64,22 @@ small, .muted, .detail { color: var(--muted); }
 .reserve-tooltip dl div { display: flex; gap: .75rem; justify-content: space-between; align-items: baseline; }
 .reserve-tooltip dd { text-align: right; white-space: nowrap; font-size: .85rem; }
 .reserve-tooltip > small { margin-top: .45rem; }
+.operations-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem;
+  padding: .25rem .55rem; background: #0c1521; border-bottom: 1px solid var(--line); }
+.operations-shortcuts { display: flex; gap: .3rem; }
+.operations-bar a { display: grid; place-items: center; min-height: 2rem; border: 1px solid var(--line);
+  border-radius: 4px; background: #132031; color: var(--muted); }
+.operations-shortcuts a { width: 2.15rem; font-size: 1.15rem; line-height: 1; }
+.operations-bar .operations-fleet { grid-template-columns: auto minmax(0, 1fr) auto; gap: .45rem;
+  padding: .16rem .6rem; font-size: .79rem; font-weight: 650; text-align: center; color: #b6ccdf; }
+.operations-bar a:is(:hover, [aria-current]) { background: #182b3c; border-color: #426675; color: var(--signal); text-decoration: none; }
+.operations-bar a:focus-visible { outline-offset: -2px; }
+.operations-signal { width: .42rem; height: .42rem; border-radius: 50%; border: 1px solid #7691a6; }
+.operations-fleet[data-moving="true"] { color: var(--signal); }
+.operations-fleet[data-moving="true"] .operations-signal { border-color: var(--signal); background: var(--signal); }
+.operations-bar .operations-fleet[data-hostile="true"], .hostile-text { color: #ffbe88; }
+.operations-fleet[data-hostile="true"] .operations-signal { border-color: #ffbe88; background: #ffbe88; }
+.operations-arrow { font-size: .85rem; }
 .resource-icon { position: relative; display: inline-grid; place-items: center; flex: 0 0 auto; width: 1.75rem; height: 1.75rem;
   border: 1px solid #3b5064; border-radius: 6px; background: #101c29; vertical-align: middle; }
 .resource-icon::before, .resource-icon::after { content: ""; position: absolute; }
@@ -176,6 +192,13 @@ tbody tr { border-top: 1px solid var(--line); }
   .resource-gallery .building-info { padding-block: .6rem; gap: .45rem; }
   .resource-gallery .building-tile { min-height: 86px; aspect-ratio: 1.35; }
   .resource-gallery .building-groups { gap: .45rem; }
+}
+@media (min-width: 1060px) and (max-height: 780px) {
+  .development-view:has(.resource-gallery) { padding-block: .25rem; }
+  .resource-gallery .building-stage { --stage-height: clamp(150px, 19cqw, 170px); }
+  .resource-gallery .stage-header { padding-block: .4rem; }
+  .resource-gallery .building-info { padding-block: .4rem; gap: .28rem; }
+  .resource-gallery .building-section { padding: .34rem; }
 }
 .building-section { flex: 0 1 auto; max-width: 100%; padding: .45rem; }
 .building-section > h2 { padding: 0 .25rem .4rem; border: 0; font-size: .86rem; color: #b7c8db; }
@@ -318,7 +341,9 @@ fieldset { margin: .75rem 0; border: 1px solid var(--line); min-inline-size: 0; 
   .shell { display: block; }
   .with-planets { display: flex; flex-direction: column; }
   .with-planets .deck { order: 2; }
-  .planet-panel { order: 1; margin: 0; border-top: 0; }
+  .planet-panel { order: 1; align-self: stretch; margin: 0; border-top: 0;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+  .empty-slot { display: none; }
   .rail { position: static; height: auto; padding: .85rem; gap: .35rem; }
   .brand, .rail select { margin: 0; }
   .rail nav { display: flex; flex-wrap: wrap; }
@@ -349,9 +374,14 @@ fieldset { margin: .75rem 0; border: 1px solid var(--line); min-inline-size: 0; 
 .fleet-list li > div { flex: 1 1 12rem; }
 .fleet-page small { display: block; }
 .fleet-list progress { max-width: 100%; accent-color: var(--signal); }
+.galaxy-actions { display: flex; flex-wrap: wrap; gap: .3rem; }
+.galaxy-actions button { padding: .3rem .55rem; font-size: .82rem; }
+.galaxy-contact small { display: block; }
+.fleet-intel { margin-top: .5rem; }
+.fleet-intel summary { color: var(--signal); cursor: pointer; }
+.fleet-intel > ul:not(.costs) { padding-inline-start: 1.15rem; }
+.fleet-list .fleet-intel li { border: 0; padding-block: .1rem; }
 @media (max-width: 720px) {
   .fleet-catalog { grid-template-columns: 1fr; }
   .fleet-catalog .building-portrait { min-height: 8rem; aspect-ratio: 2; }
-  .with-planets:has(.fleet-page) .planet-panel { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
-  .with-planets:has(.fleet-page) .empty-slot { display: none; }
 }

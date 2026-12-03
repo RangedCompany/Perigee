@@ -39,4 +39,8 @@ Vitest vérifie aussi la limite de dix études, les dépendances en file, les re
 
 Pour le chantier spatial et la flotte, Vitest vérifie le décalage d’un lot après remboursement, la coexistence des files, le rejeu sans nouveau débit, la disponibilité des vaisseaux et des créneaux, le rappel, deux colonisations concurrentes à la même échéance, la livraison partielle, le stationnement et la reprise après une erreur SQLite. Playwright construit le chantier, vérifie ses visuels, fabrique un éclaireur, trace sa route depuis la galaxie, lance son rappel et retrouve son retour après rechargement. Le parcours capture le chantier sur ordinateur et la flotte à 390 pixels de large.
 
+Le parcours de flotte vérifie aussi la position de la barre de raccourcis sous les réserves, les liens vers le journal et la galaxie, et la mise à jour des mouvements entre les vues Ressources et Flotte.
+
+Vitest vérifie le développement des rivaux avec leurs stocks, le départ d’un raid sans intervention du joueur, la destruction des satellites à l’échéance et la baisse d’énergie après reprise. Playwright vérifie les réglages de création, la fabrication d’un satellite et la lecture d’un rapport d’espionnage lancé depuis la Galaxie.
+
 La validation initiale sous Windows a aussi vérifié l’ouverture depuis `START.bat`, la copie SQLite pendant une partie, l’arrêt, la restauration dans une base de test et la reprise d’un chantier avec ses coûts et réserves.

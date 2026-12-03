@@ -33,6 +33,7 @@ Le calculateur de coûts utilise les définitions du registre avant l’arrondi 
 - À la fin d’une recherche, les stocks de toutes les colonies sont intégrés jusqu’à son échéance avec les niveaux précédents. À échéance égale, les chantiers actifs d’identifiant inférieur sont réglés avant le changement technologique. La production suivante et les chantiers en attente utilisent les nouveaux rendements.
 - Les niveaux et la file de recherche appartiennent à l’univers. Le Worker projette les niveaux en suivant la recherche active et les ordres en attente. Il revérifie les prérequis acquis, les laboratoires et le financement de la tête de file. Il fixe son échéance et débite la colonie d’origine au lancement.
 - Le Worker applique le fret et la création de colonies à la date d’arrivée, après intégration des stocks à cette date. Une modification de stock recalcule la prochaine date de financement. Le retour réutilise le même événement et son identifiant.
+- Le même réveil prend en compte les décisions des adversaires. Les rivaux intègrent leurs stocks jusqu’à leur décision, paient leurs projets et préparent leurs propres vols. La fabrication ou la perte de satellites modifie le bilan énergétique à l’échéance, après intégration de la période précédente.
 - Chaque colonie a un curseur de production. Une résolution en arrière-plan charge les colonies concernées, règle leur économie par segments jusqu’à l’échéance, puis conserve l’état. Le snapshot REST rattrape le stock des colonies qu’il affiche.
 - L’horloge, les stocks, les niveaux et les événements sont modifiés dans la même transaction. Une annulation exige l’identifiant du chantier actif. Une construction exige le niveau proposé à la lecture.
 - Le snapshot expose le début du chantier actif. Le moteur le déduit de l’échéance et de la durée définie par les règles de la partie, avec le niveau d’atelier avant la fin du chantier. Le client utilise cette date et l’horloge simulée pour afficher la progression.
@@ -54,7 +55,7 @@ Le calculateur de coûts utilise les définitions du registre avant l’arrondi 
 | `POST /api/universes/{id}/buildShips` | Réserve un lot avec `colony`, `ship`, `quantity` et un identifiant unique `command`. |
 | `POST /api/universes/{id}/launchFleet` | Envoie une flotte avec `colony`, `mission`, `destination`, `ships`, `cargo` et `command`. Le fret est un triplet de chaînes entières. |
 | `POST /api/universes/{id}/cancelShips`, `/recallFleet` | Annule un lot ou rappelle une flotte à l’aller, en indiquant `colony` et `event`. |
-| `GET /api/universes/{id}/galaxy/{galaxy}/{system}` | Positions et colonies d’un système, dans les limites fixées par l’univers. |
+| `GET /api/universes/{id}/galaxy/{galaxy}/{system}` | Positions, colonies du joueur et contacts rivaux d’un système. |
 | `POST /api/universes/{id}/clock`, `/advance` | Pause, reprise, accélération temporaire et avance simulée. |
 | `WS /api/events` | Émet `universe.changed` avec l’identifiant de la partie. Le client relit l’état par REST. |
 

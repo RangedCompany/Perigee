@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { openDatabase } from "../database/index.js";
-import { colonies, constructionQueue, events, universes } from "../database/schema.js";
+import { colonies, constructionQueue, events, opponents, universes } from "../database/schema.js";
 import { constructionTime, economy, HOUR, produceStocks, type EconomySite } from "../formulas/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import { currentRules, registry, settingsFor, type Registry } from "../game-data/index.js";
@@ -11,6 +11,7 @@ import { CONSTRUCTION_LIMIT, GameError, integer, MAX_MS, record, type Action, ty
 import { funding, projectJob, quote, type Cursor } from "./construction.js";
 import { activeResearch, queuedResearch, researchAction, researchHistory, researchPlan, updateResearchWake } from "./research.js";
 import { fleetAction, fleetView, resolveFleetEvent, shipyardView } from "./fleet.js";
+import { advanceOpponent, createOpponents } from "./opponents.js";
 
 type World = typeof universes.$inferSelect;
 type EventRow = typeof events.$inferSelect;
@@ -18,7 +19,8 @@ type Construction = EventRow & Job;
 type ColonyRow = Omit<typeof colonies.$inferSelect, "stocks"> & Pick<EconomySite, "research"> & { stocks: Fraction[] };
 const schedule = sql`(SELECT universe_id, due_ms FROM event WHERE status = 'pending'
   UNION ALL SELECT universe_id, construction_wake_ms FROM colony WHERE construction_wake_ms IS NOT NULL
-  UNION ALL SELECT id, research_wake_ms FROM universe WHERE research_wake_ms IS NOT NULL)`;
+  UNION ALL SELECT id, research_wake_ms FROM universe WHERE research_wake_ms IS NOT NULL
+  UNION ALL SELECT universe_id, next_ms FROM opponent WHERE next_ms IS NOT NULL)`;
 
 function constructionEvent(row: EventRow): Construction {
   if (!("building" in row.payload)) throw new Error("Événement de construction invalide.");
@@ -59,7 +61,10 @@ export class Game {
     const occupied = db.select({id: colonies.id, name: colonies.name, position: colonies.position}).from(colonies)
       .where(and(eq(colonies.universe_id, id), eq(colonies.galaxy, galaxy), eq(colonies.system, system)))
       .orderBy(colonies.position).all();
-    return {galaxy, system, positions: world.settings.positions, colonies: occupied};
+    const rivals = db.select({name: opponents.name, faction: opponents.faction, position: opponents.position}).from(opponents)
+      .where(and(eq(opponents.universe_id, id), eq(opponents.galaxy, galaxy), eq(opponents.system, system)))
+      .orderBy(opponents.position).all();
+    return {galaxy, system, positions: world.settings.positions, colonies: occupied, rivals};
   }
 
   create(value: unknown) {
@@ -84,6 +89,7 @@ export class Game {
         universe_id: inserted.id, name: "Aster", galaxy, system, position, temperature, diameter, fields,
         levels: {}, stocks: currentRules.starting_stock.map(String), percentages: {},
       }).run();
+      createOpponents(db, inserted.id, seed, currentRules, settings, {galaxy, system, position});
       return inserted.id;
     }, {behavior: "immediate"});
   }
@@ -149,9 +155,11 @@ export class Game {
         }
       }
       const eligible = and(eq(events.universe_id, id), eq(events.status, "pending"), lte(events.due_ms, target));
+      const dueOpponents = and(eq(opponents.universe_id, id), lte(opponents.next_ms, target));
       const sharedEvents = and(eligible, inArray(events.kind, ["research", "fleet"]));
       const fullCatchup = includeAll || queuedResearch(db, id).length > 0
-        || Boolean(db.select({id: events.id}).from(events).where(sharedEvents).get());
+        || Boolean(db.select({id: events.id}).from(events).where(sharedEvents).get())
+        || (world.settings.bot_count > 0 && Boolean(db.select({id: opponents.id}).from(opponents).where(dueOpponents).get()));
       const rows = new Map<number, ColonyRow>();
       const relevant = and(eq(colonies.universe_id, id), fullCatchup ? undefined : or(
         lte(colonies.construction_wake_ms, target),
@@ -181,6 +189,13 @@ export class Game {
           if (at !== null && at <= target && (!next || at < next.at)) next = {colony, at};
         }
         const researchAt = world.research_wake_ms ?? Infinity;
+        const rival = world.settings.bot_count > 0 ? db.select().from(opponents).where(dueOpponents)
+          .orderBy(opponents.next_ms, opponents.id).get() : undefined;
+        if (rival?.next_ms != null && rival.next_ms <= Math.min(next?.at ?? Infinity, researchAt)
+            && (!event || rival.next_ms < event.due_ms)) {
+          if (advanceOpponent(db, world, rules, rival)) completed = true;
+          continue;
+        }
         if (next && next.at <= researchAt && (!event || next.at < event.due_ms)) {
           if (this.advanceColony(world, next.colony, rules, next.at)) completed = true;
           refreshResearch(next.at);
@@ -193,8 +208,11 @@ export class Game {
         if (!event) break;
         if (event.kind === "construction") {
           this.advanceColony(world, rows.get(event.colony_id)!, rules, event.due_ms, event.id + 1);
-        } else if (event.kind === "shipyard") {
+        } else if (event.kind === "shipyard" || event.kind === "orbitalRaid" || event.kind === "rivalReturn") {
+          const colony = rows.get(event.colony_id)!;
+          this.produceColony(world, colony, rules, event.due_ms);
           resolveFleetEvent(db, world, rules, rows, event);
+          this.advanceColony(world, colony, rules, event.due_ms, 0);
         } else {
           for (const colony of rows.values()) this.produceColony(world, colony, rules, event.due_ms);
           if ("technology" in event.payload) {

@@ -1,6 +1,6 @@
 # Limitations connues
 
-- Les missions de flotte sont civiles. Le combat, les défenses et les expéditions restent à développer. Leur état figure dans la [matrice](FEATURE_MATRIX.md).
+- Les raids rivaux détruisent des satellites solaires. Les combats entre flottes, les défenses et les expéditions restent à développer. Leur état figure dans la [matrice](FEATURE_MATRIX.md).
 - La simulation économique est originale. Le relevé du jeu commercial couvre plusieurs domaines mais demeure partiel, notamment pour les probabilités et mécanismes de serveur. L’étude n’a pas utilisé de session authentifiée.
 - Les dimensions influencent les positions disponibles. Les nouveaux avant-postes utilisent l’illustration d’Aster dans le sélecteur Planètes.
 - Le snapshot d’un univers regroupe ses colonies. Une partie peuplée devra paginer le journal et les colonies et limiter les offres aux surfaces actives.

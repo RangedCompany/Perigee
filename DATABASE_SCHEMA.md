@@ -9,6 +9,7 @@ La migration est appliquée dans une transaction au démarrage. `PRAGMA user_ver
 | `event` | ID, univers, colonie, type, échéance en millisecondes, paramètres JSON, état, date de résolution, identifiant de commande facultatif | Un chantier de bâtiment actif par colonie, une recherche active par univers et unicité de l’identifiant de commande par univers. |
 | `construction_queue` | Identifiant monotone, colonie, bâtiment | Les ordres non débités sont lus par identifiant. Le curseur `colony.construction_wake_ms` planifie le réveil si la tête attend des réserves. |
 | `research_queue` | Identifiant monotone, univers, colonie de départ, technologie | Les ordres non débités sont lus par identifiant dans chaque univers. Le curseur `universe.research_wake_ms` annonce le prochain démarrage finançable. |
+| `opponent` | Univers, coordonnées, faction, stocks exacts, niveaux, patrouilleurs, projet et dates de décision | Coordonnées rivales uniques par univers. Les décisions du Worker suivent la date, puis l’identifiant. |
 
 Les éléments de coût et les stocks sont représentés en texte. Les montants fractionnaires sont stockés sous la forme `numérateur/dénominateur`. Les clés étrangères sont activées sur les connexions de simulation. Une résolution ou annulation conserve une ligne d’historique.
 
@@ -23,3 +24,5 @@ La migration 005 ajoute le registre de recherche v1 et des niveaux initialement 
 La migration 006 ajoute le registre de flotte v1 et un inventaire de vaisseaux initialement vide. Les événements `shipyard` mémorisent la durée, la quantité et le coût débités par lot. Les événements `fleet` gardent leur identifiant pendant l’aller et le retour. Leurs paramètres stockent la destination, les vaisseaux, le fret, le carburant réservé et le résultat. Les nouvelles commandes conservent leur identifiant de rejeu après résolution.
 
 La migration 007 crée une file de recherche initialement vide et ajoute son réveil au niveau de l’univers. Les recherches déjà actives gardent leur coût, leur échéance et leur colonie.
+
+La migration 008 crée les colonies rivales. Leur nombre et leur difficulté sont enregistrés dans les réglages des nouveaux univers. Les satellites utilisent l’inventaire existant et les attaques utilisent des événements `orbitalRaid` et `rivalReturn`.

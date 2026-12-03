@@ -1,4 +1,4 @@
-import { GameError, factorKeys, integer, record, type Building, type Settings } from "../shared/index.js";
+import { BOT_LIMIT, GameError, botDifficulties, factorKeys, integer, record, type BotDifficulty, type Building, type Settings } from "../shared/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import { withSeparateStorage } from "./storage.js";
 import { fusion } from "./fusion.js";
@@ -58,7 +58,8 @@ function factor(value: unknown, label: string) {
 export function settingsFor(mode: string, value: unknown, preset?: unknown): Settings {
   const input = record(value);
   const settings = structuredClone(currentRules.settings);
-  if (mode === "standard" && Object.keys(input).some(key => key !== "admin")) {
+  const standardKeys = ["admin", "bot_count", "bot_difficulty", "bot_attacks"];
+  if (mode === "standard" && Object.keys(input).some(key => !standardKeys.includes(key))) {
     throw new GameError("Le préréglage standard fixe les coefficients de simulation.");
   }
   if (preset !== undefined) {
@@ -82,7 +83,15 @@ export function settingsFor(mode: string, value: unknown, preset?: unknown): Set
   if (input.offline_limit_hours !== null && Object.hasOwn(input, "offline_limit_hours")) {
     settings.offline_limit_hours = integer(input.offline_limit_hours, 1, 8760, "Plafond hors ligne");
   }
-  for (const key of ["offline", "admin"] as const) {
+  const possibleOpponents = Math.min(BOT_LIMIT, settings.galaxies * settings.systems * settings.positions - 1);
+  if (Object.hasOwn(input, "bot_count")) settings.bot_count = integer(input.bot_count, 0, possibleOpponents, "Nombre de rivaux");
+  if (Object.hasOwn(input, "bot_difficulty")) {
+    if (typeof input.bot_difficulty !== "string" || !Object.hasOwn(botDifficulties, input.bot_difficulty)) {
+      throw new GameError("Difficulté des rivaux inconnue.");
+    }
+    settings.bot_difficulty = input.bot_difficulty as BotDifficulty;
+  }
+  for (const key of ["offline", "admin", "bot_attacks"] as const) {
     if (Object.hasOwn(input, key)) {
       if (typeof input[key] !== "boolean") throw new GameError(`${key} doit être un booléen.`);
       settings[key] = input[key];

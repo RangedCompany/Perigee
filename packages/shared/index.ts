@@ -15,9 +15,13 @@ export const factorKeys = [
   "research_speed", "fleet_peaceful_speed", "fleet_war_speed", "fleet_holding_speed", "fleet_fuel",
 ] as const;
 export type FactorKey = typeof factorKeys[number];
+export const botDifficulties = {easy: "Facile", normal: "Normale", hard: "Difficile"} as const;
+export type BotDifficulty = keyof typeof botDifficulties;
+export const BOT_LIMIT = 32;
 export type Settings = Record<FactorKey, string> & {
   galaxies: number; systems: number; positions: number; extra_fields: number;
   offline: boolean; offline_limit_hours: number | null; admin: boolean; overrides: Overrides;
+  bot_count: number; bot_difficulty: BotDifficulty; bot_attacks: boolean;
 };
 export type LevelCost = {
   costFormula: "exponential" | "level_scaled_exponential";
@@ -89,20 +93,27 @@ export type QueuedResearch = Omit<ResearchPayload, "start_ms"> & {
 export type Coordinates = {galaxy: number; system: number; position: number};
 export type Ship = {
   id: string; name: string; role: string; description: string; baseCosts: Triple<number>;
-  yard: number; requires: Record<string, number>; seconds: number; propulsion: "combustion" | "impulse";
-  speed: number; fuel: number; cargo: number;
-};
-export type ShipOffer = Ship & {cost: string[]; unit_ms: number | null; reason: string | null};
+  yard: number; requires: Record<string, number>; seconds: number;
+} & ({kind: "mobile"; propulsion: "combustion" | "impulse"; speed: number; fuel: number; cargo: number}
+  | {kind: "orbital"});
+export type ShipOffer = Ship & {cost: string[]; unit_ms: number | null; reason: string | null; unit_power: string | null};
 export type ShipBatch = {
   ship: string; quantity: number; cost: string[]; start_ms: number; duration_ms: number;
 };
 export type ShipOrder = ShipBatch & Pick<Job, "id" | "due_ms">;
-export type FleetMission = "survey" | "transport" | "deploy" | "settle";
+export type FleetMission = "survey" | "spy" | "transport" | "deploy" | "settle";
+export type RivalColony = {position: number; name: string; faction: string};
+export type SpyReport = {target: RivalColony; stocks: Triple<string>; installations?: Record<string, number>};
 export type FleetFlight = {
   mission: FleetMission; destination: Coordinates; ships: Record<string, number>; cargo: string[]; fuel: string;
   start_ms: number; leg_ms: number; phase: "outbound" | "returning"; result: string | null;
+  intel?: SpyReport;
 };
 export type FleetMovement = FleetFlight & Pick<Job, "id" | "due_ms" | "status" | "resolved_ms"> & {colony_id: number};
+export type OrbitalRaid = {opponent: number; source: Coordinates; faction: string; cutters: number;
+  leg_ms: number; destroyed_satellites: string | null};
+export type OrbitalRaidView = OrbitalRaid & Pick<Job, "id" | "due_ms"> & {colony_id: number};
+export type OpponentProject = {kind: "building" | "research" | "cutter"; item: string; level: number; due_ms: number};
 export interface QueuedJob {
   id: number; building: string; level: number; cost: string[]; operation: ConstructionOperation;
   start_ms: number | null; due_ms: number | null; warning: string | null;
@@ -110,6 +121,7 @@ export interface QueuedJob {
 export interface GalaxySystem {
   galaxy: number; system: number; positions: number;
   colonies: {id: number; name: string; position: number}[];
+  rivals: RivalColony[];
 }
 export interface Colony {
   id: number; name: string; galaxy: number; system: number; position: number; temperature: number;
@@ -126,7 +138,8 @@ export interface Snapshot {
   universe: World; colonies: Colony[];
   research: {version: number; levels: Record<string, number>; planned_levels: Record<string, number>;
     active: ResearchJob | null; queued: QueuedResearch[]; total: string[]; history: ResearchJob[]};
-  fleet: {version: number; limit: number; active: FleetMovement[]; history: FleetMovement[]};
+  fleet: {version: number; limit: number; active: FleetMovement[]; history: FleetMovement[];
+    raids: OrbitalRaidView[]; raid_history: OrbitalRaidView[]};
 }
 export interface Asset {
   id: string; name: string; file: string; optimized: string; thumbnail: string;

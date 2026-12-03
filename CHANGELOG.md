@@ -1,5 +1,13 @@
 # Historique
 
+## Barre de commandement
+
+- Raccourcis vers le journal et la carte des systèmes sous les réserves de chaque vue d’un univers.
+- Indicateur des mouvements en cours avec accès direct à la flotte.
+- Espionnage et préparation d’un trajet depuis les lignes de la Galaxie.
+- Satellite solaire bon marché et destructible en raid.
+- Rivaux autonomes qui développent leur colonie et lancent leurs patrouilles. Nombre, difficulté et attaques configurables au départ.
+
 ## File de recherche et affichage des montants
 
 - File de dix recherches par univers, prérequis évalués dans l’ordre prévu, progression sur les vignettes et raccourcis de mise en file.

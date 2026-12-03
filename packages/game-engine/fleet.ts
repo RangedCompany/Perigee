@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import type { Database } from "../database/index.js";
-import { colonies, events, type universes } from "../database/schema.js";
+import { colonies, events, opponents, type universes } from "../database/schema.js";
 import { Fraction } from "../formulas/fraction.js";
-import { economy, type EconomySite } from "../formulas/index.js";
-import { fleetRegistry, flightMetrics, missionNames, shipyard } from "../game-data/fleet.js";
+import { economy, fabricationTime, type EconomySite } from "../formulas/index.js";
+import { fleetRegistry, flightMetrics, missionNames, satelliteEnergy, shipyard, solarSatellite } from "../game-data/fleet.js";
 import type { Registry } from "../game-data/index.js";
 import { GameError, integer, MAX_MS, record, type Coordinates, type FleetFlight, type FleetMission,
-  type FleetMovement, type ShipOffer, type ShipOrder } from "../shared/index.js";
+  type FleetMovement, type OrbitalRaidView, type ShipOffer, type ShipOrder } from "../shared/index.js";
+import { opponentAt, opponentIntel } from "./opponents.js";
 
 type World = typeof universes.$inferSelect;
 type Event = typeof events.$inferSelect;
@@ -39,10 +40,19 @@ function activeFlights(db: Database, universe: number) {
     eq(events.status, "pending"))).orderBy(events.due_ms, events.id).all().map(movement);
 }
 
+function raidView({id, colony_id, due_ms, payload}: Event): OrbitalRaidView {
+  if (!("opponent" in payload)) throw new Error("Événement d’attaque orbitale invalide.");
+  return {...payload, id, colony_id, due_ms};
+}
+
 export function fleetView(db: Database, world: World) {
   const history = db.select().from(events).where(and(eq(events.universe_id, world.id), eq(events.kind, "fleet"),
     ne(events.status, "pending"))).orderBy(desc(events.resolved_ms), desc(events.id)).limit(12).all().map(movement);
-  return {version: world.fleet_version, limit: slotLimit(world), active: activeFlights(db, world.id), history};
+  const raids = db.select().from(events).where(and(eq(events.universe_id, world.id), eq(events.kind, "orbitalRaid"),
+    eq(events.status, "pending"))).orderBy(events.due_ms, events.id).all().map(raidView);
+  const raid_history = db.select().from(events).where(and(eq(events.universe_id, world.id), eq(events.kind, "orbitalRaid"),
+    eq(events.status, "completed"))).orderBy(desc(events.resolved_ms), desc(events.id)).limit(12).all().map(raidView);
+  return {version: world.fleet_version, limit: slotLimit(world), active: activeFlights(db, world.id), history, raids, raid_history};
 }
 
 export function shipyardView(db: Database, world: World, rules: Registry, site: FleetSite) {
@@ -50,11 +60,8 @@ export function shipyardView(db: Database, world: World, rules: Registry, site: 
   const {ships, queueLimit} = fleetRegistry(world.fleet_version);
   const yard = site.levels.shipyard ?? 0;
   const settings = world.settings;
-  const speed = Fraction.parse(settings.global_speed).multiply(Fraction.parse(settings.construction_speed))
-    .multiply(Fraction.parse(settings.overrides.shipyard?.speed ?? "1"))
-    .multiply(Fraction.parse(rules.constructionUsesEconomySpeed ? settings.economy_speed : "1"));
   const ship_offers = ships.map((ship): ShipOffer => {
-    const time = new Fraction(ship.seconds * 1000, Math.max(1, yard)).divide(speed).ceil();
+    const time = fabricationTime(rules, settings, ship.seconds, yard);
     const cost = ship.baseCosts.map(String);
     const start = ship_orders.at(-1)?.due_ms ?? world.simulated_ms;
     let reason: string | null = null;
@@ -64,7 +71,9 @@ export function shipyardView(db: Database, world: World, rules: Registry, site: 
     } else if (ship_orders.length >= queueLimit) reason = "La file de fabrication est pleine.";
     else if (cost.some((value, index) => site.stocks[index].lessThan(Fraction.parse(value)))) reason = "Réserves insuffisantes.";
     else if (time > BigInt(MAX_MS - start)) reason = "L’échéance dépasse la plage de l’horloge.";
-    return {...ship, unit_ms: time <= BigInt(MAX_MS) ? Number(time) : null, cost, reason};
+    const unit_power = ship.kind === "orbital" ? String(new Fraction(satelliteEnergy(site.temperature))
+      .multiply(Fraction.parse(settings.power_output))) : null;
+    return {...ship, unit_ms: time <= BigInt(MAX_MS) ? Number(time) : null, unit_power, cost, reason};
   });
   return {ship_orders, ship_offers};
 }
@@ -98,12 +107,16 @@ function launch(db: Database, world: World, site: FleetSite, sites: Map<number, 
     position: integer(target.position, 1, world.settings.positions, "Position"),
   };
   const targetSite = occupied(sites, destination);
+  const rivalTarget = opponentAt(db, world.id, destination);
   if (targetSite?.id === site.id) throw new GameError("Choisissez une destination différente du départ.");
   if ((mission === "transport" || mission === "deploy") && !targetSite) throw new GameError("Choisissez une de vos colonies.");
-  if (mission === "settle" && targetSite) throw new GameError("Cette position est déjà occupée.");
+  if (mission === "settle" && (targetSite || rivalTarget)) throw new GameError("Cette position est déjà occupée.");
+  if (mission === "spy" && !rivalTarget) throw new GameError("Choisissez une colonie rivale pour l’espionnage.");
   const catalogue = fleetRegistry(world.fleet_version);
   const ships = Object.fromEntries(Object.entries(record(data.ships)).map(([id, value]) => {
-    if (!catalogue.ships.some(ship => ship.id === id)) throw new GameError("Vaisseau inconnu.");
+    const model = catalogue.ships.find(ship => ship.id === id);
+    if (!model) throw new GameError("Vaisseau inconnu.");
+    if (model.kind === "orbital") throw new GameError("Les satellites restent en orbite autour de leur colonie.");
     const count = integer(value, 1, catalogue.batchLimit, "Nombre de vaisseaux");
     if (BigInt(count) > BigInt(site.ships[id] ?? "0")) throw new GameError("Vaisseaux à quai insuffisants.");
     return [id, count];
@@ -111,6 +124,7 @@ function launch(db: Database, world: World, site: FleetSite, sites: Map<number, 
   const metrics = flightMetrics(site, destination, catalogue.ships, ships, world.research_levels, world.settings);
   if (!metrics) throw new GameError("Sélectionnez des vaisseaux.");
   if (mission === "survey" && !ships.scout) throw new GameError("La reconnaissance exige un éclaireur orbital.");
+  if (mission === "spy" && !ships.scout) throw new GameError("L’espionnage exige un éclaireur orbital.");
   if (mission === "settle" && ships.settler !== 1) throw new GameError("La colonisation exige un vaisseau de colonisation.");
   if (!Array.isArray(data.cargo) || data.cargo.length !== 3) throw new GameError("Manifeste de fret invalide.");
   const cargo = data.cargo.map(value => {
@@ -207,6 +221,21 @@ export function resolveFleetEvent(db: Database, world: World, rules: Registry, s
     finish(db, event, "completed", due_ms);
     return;
   }
+  if ("opponent" in payload) {
+    if (event.kind === "rivalReturn") {
+      db.update(opponents).set({cutters: sql`${opponents.cutters} + ${payload.cutters}`}).where(eq(opponents.id, payload.opponent)).run();
+      finish(db, event, "completed", due_ms);
+      return;
+    }
+    const satellites = BigInt(origin.ships[solarSatellite.id] ?? "0");
+    const strength = BigInt(payload.cutters);
+    const destroyed = satellites < strength ? satellites : strength;
+    if (destroyed) changeShips(origin, {[solarSatellite.id]: Number(destroyed)}, -1n);
+    finish(db, event, "completed", due_ms, {...payload, destroyed_satellites: String(destroyed)});
+    db.insert(events).values({universe_id: world.id, colony_id: origin.id, kind: "rivalReturn",
+      due_ms: due_ms + payload.leg_ms, payload}).run();
+    return;
+  }
   if (!("mission" in payload)) throw new Error("Événement de flotte invalide.");
   if (payload.phase === "returning") {
     changeShips(origin, payload.ships);
@@ -216,11 +245,16 @@ export function resolveFleetEvent(db: Database, world: World, rules: Registry, s
   }
   const flight: FleetFlight = {...payload, phase: "returning"};
   const target = occupied(sites, flight.destination);
+  const opponent = !target ? opponentAt(db, world.id, flight.destination) : undefined;
   if (flight.mission === "survey") {
-    flight.result = target ? `Reconnaissance terminée · Position occupée par ${target.name}.`
+    const occupant = target?.name ?? opponent?.faction;
+    flight.result = occupant ? `Reconnaissance terminée · Position occupée par ${occupant}.`
       : "Reconnaissance terminée · Position libre.";
+  } else if (flight.mission === "spy") {
+    if (opponent) flight.intel = opponentIntel(db, world, rules, opponent, due_ms);
+    flight.result = opponent ? `Rapport d’espionnage · ${opponent.faction}.` : "Observation interrompue · Cible indisponible.";
   } else if (flight.mission === "settle") {
-    if (target) flight.result = "Colonisation interrompue · Position déjà occupée.";
+    if (target || opponent) flight.result = "Colonisation interrompue · Position déjà occupée.";
     else {
       const newColony = settleColony(db, world, rules, origin, flight.destination, due_ms);
       sites.set(newColony.id, newColony);

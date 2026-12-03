@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { ConstructionOperation, FleetFlight, Job, Mode, ResearchPayload, Settings, ShipBatch } from "../shared/index.js";
+import type { ConstructionOperation, FleetFlight, Job, Mode, OpponentProject, OrbitalRaid, ResearchPayload, Settings, ShipBatch } from "../shared/index.js";
 
 export const universes = sqliteTable("universe", {
   id: integer().primaryKey(),
@@ -50,13 +50,25 @@ export const researchQueue = sqliteTable("research_queue", {
   technology: text().notNull(),
 });
 
+export const opponents = sqliteTable("opponent", {
+  id: integer().primaryKey(), universe_id: integer().notNull().references(() => universes.id),
+  name: text().notNull(), faction: text().notNull(),
+  galaxy: integer().notNull(), system: integer().notNull(), position: integer().notNull(), temperature: integer().notNull(),
+  last_ms: integer().notNull().default(0), next_ms: integer(), attack_ms: integer(),
+  levels: text({mode: "json"}).$type<Record<string, number>>().notNull().default({}),
+  research_levels: text({mode: "json"}).$type<Record<string, number>>().notNull().default({}),
+  stocks: text({mode: "json"}).$type<string[]>().notNull(),
+  cutters: integer().notNull().default(0),
+  project: text({mode: "json"}).$type<OpponentProject>(),
+});
+
 export const events = sqliteTable("event", {
   id: integer().primaryKey(),
   universe_id: integer().notNull().references(() => universes.id),
   colony_id: integer().notNull().references(() => colonies.id),
   due_ms: integer().notNull(),
   kind: text().notNull(),
-  payload: text({mode: "json"}).$type<Job["payload"] | ResearchPayload | ShipBatch | FleetFlight>().notNull(),
+  payload: text({mode: "json"}).$type<Job["payload"] | ResearchPayload | ShipBatch | FleetFlight | OrbitalRaid>().notNull(),
   command_id: text(),
   status: text().$type<Job["status"]>().notNull().default("pending"),
   resolved_ms: integer(),

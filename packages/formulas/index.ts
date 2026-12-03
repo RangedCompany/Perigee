@@ -1,5 +1,6 @@
 import type { Registry } from "../game-data/index.js";
 import { researchRegistry } from "../game-data/research.js";
+import { satelliteEnergy, solarSatellite } from "../game-data/fleet.js";
 import type { Building, Settings } from "../shared/index.js";
 import { Fraction } from "./fraction.js";
 import { calculateCost, calculateDemolitionCost } from "./cost.js";
@@ -11,6 +12,7 @@ const lesser = (a: Fraction, b: Fraction) => a.lessThan(b) ? a : b;
 const override = (settings: Settings, id: string, key: "cost" | "speed" | "output") =>
   exact(settings.overrides[id]?.[key] ?? "1");
 export type EconomySite = {position: number; temperature: number;
+  ships?: Record<string, string>;
   research?: {version: number; levels: Record<string, number>}};
 
 export function constructionCost(entry: Building, level: number, settings: Settings, operation: "build" | "demolish" = "build",
@@ -30,6 +32,13 @@ export function constructionTime(rules: Registry, entry: Building, level: number
   const speed = exact(settings.global_speed).multiply(economySpeed).multiply(exact(settings.construction_speed))
     .multiply(override(settings, entry.id, "speed")).multiply(F(4 + workshop, 4));
   return duration.divide(speed).ceil();
+}
+
+export function fabricationTime(rules: Registry, settings: Settings, seconds: number, yard: number) {
+  const economySpeed = rules.constructionUsesEconomySpeed ? exact(settings.economy_speed) : F(1);
+  const speed = exact(settings.global_speed).multiply(economySpeed).multiply(exact(settings.construction_speed))
+    .multiply(override(settings, "shipyard", "speed"));
+  return F(seconds * 1000, Math.max(1, yard)).divide(speed).ceil();
 }
 
 export function storageCapacity(rules: Registry, settings: Settings, levels: Record<string, number>) {
@@ -53,7 +62,8 @@ export function storageCapacity(rules: Registry, settings: Settings, levels: Rec
 
 export function economy(rules: Registry, settings: Settings, colony: EconomySite,
   levels: Record<string, number>, percentages: Record<string, number>, fuelAvailable = true) {
-  let generated = F(rules.base_power);
+  const satellites = BigInt(colony.ships?.[solarSatellite.id] ?? "0");
+  let generated = F(rules.base_power).add(F(satellites * BigInt(satelliteEnergy(colony.temperature))));
   let fusionPower = F(0);
   let fuelDemand = F(0);
   let demand = F(0);

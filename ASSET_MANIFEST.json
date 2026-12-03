@@ -660,6 +660,26 @@
       "prompt": "Original game asset for Périgée, square single catalog illustration of large colony seeder vessel, clustered cylindrical habitat modules and detachable landing pods, imposing blunt forward section. Hard sci-fi industrial 3D concept paintover, plausible engineering at orbital scale. Three-quarter view against deep graphite-blue sparse space, steel blue and dark graphite plates, desaturated cyan, tiny amber service lights, key light upper-left. Clearly readable silhouette centered and fully inside the image. No text, logo, frames or UI.",
       "priority": 2,
       "status": "Integrated"
+    },
+    {
+      "id": "solar_satellite",
+      "name": "Satellite solaire",
+      "category": "ships",
+      "file": "assets/ships/solar_satellite.png",
+      "optimized": "assets/ships/solar_satellite.webp",
+      "thumbnail": "assets/ships/solar_satellite.thumb.webp",
+      "format": "PNG",
+      "width": 1254,
+      "height": 1254,
+      "aspect": "1:1",
+      "transparent": false,
+      "description": "Bus orbital compact encadré par deux ailes photovoltaïques modulaires.",
+      "art_direction": "Science-fiction industrielle réaliste et palette bleu acier.",
+      "visual_requirements": "Silhouette complète et lisible en vignette.",
+      "consistency": "Surfaces graphite, panneaux modulaires et signaux de service ambre.",
+      "prompt": "Original square catalog illustration of a solar power satellite for Périgée, a solo space strategy game. Single unmanned orbital assembly, two broad dark photovoltaic solar wings extending horizontally with visible modular cells, compact industrial graphite and steel central bus, antenna and small restrained amber service lights. Hard-science-fiction 3D concept paintover with credible engineering, three-quarter view, dark blue graphite sparse space background, desaturated cyan highlights, key light upper-left. Entire silhouette centered and readable in a small game card. No writing, borders, brand or UI.",
+      "priority": 2,
+      "status": "Integrated"
     }
   ]
 }

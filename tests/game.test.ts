@@ -282,7 +282,7 @@ describe("simulation et SQLite", () => {
       expect(migrated.state(1).colonies[0].stocks[0]).toBe("440");
       expect(migrated.state(1).research).toEqual({version: 1, levels: {}, planned_levels: {},
         active: null, queued: [], history: [], total: ["0", "0", "0"]});
-      expect(migrated.state(1).fleet).toEqual({version: 1, limit: 2, active: [], history: []});
+      expect(migrated.state(1).fleet).toEqual({version: 1, limit: 2, active: [], history: [], raids: [], raid_history: []});
       expect(migrated.state(1).colonies[0].ships).toEqual({});
       expect(migrated.database.db.select().from(colonies).get()?.stocks[0]).toBe("881/2");
       expect(migrated.database.db.select().from(colonies).get()?.last_ms).toBe(36_000);
@@ -538,7 +538,7 @@ describe("simulation et SQLite", () => {
       positions: 12, colonies: [{id: home.id, name: home.name, position: home.position}],
     });
     const other = home.galaxy === 3 ? 1 : 3;
-    expect(game.galaxy(world, other, 40)).toEqual({galaxy: other, system: 40, positions: 12, colonies: []});
+    expect(game.galaxy(world, other, 40)).toEqual({galaxy: other, system: 40, positions: 12, colonies: [], rivals: []});
     expect(() => game.galaxy(world, 4, 1)).toThrow("Galaxie");
     expect(() => game.galaxy(world, 1, 41)).toThrow("Système");
   });

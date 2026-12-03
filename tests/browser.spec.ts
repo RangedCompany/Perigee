@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import type { Snapshot } from "../packages/shared/index.js";
+import type { GalaxySystem, Snapshot } from "../packages/shared/index.js";
 
-test("fabrique un éclaireur, trace sa route et retrouve la flotte rappelée", async ({page, request}, testInfo) => {
+test("fabrique un éclaireur, rappelle une flotte puis espionne depuis la galaxie", async ({page, request}, testInfo) => {
   const created = await request.post("/api/universes", {data: {name: "Banc de flotte", seed: "fleet-e2e", mode: "custom",
-    settings: {economy_speed: "100", admin: true, galaxies: 1, systems: 1, positions: 4}}});
+    settings: {economy_speed: "100", admin: true, galaxies: 1, systems: 2, positions: 8, bot_count: 2, bot_attacks: false}}});
   expect(created.status()).toBe(201);
   const {id} = await created.json();
   const path = `/api/universes/${id}`;
@@ -22,6 +22,15 @@ test("fabrique un éclaireur, trace sa route et retrouve la flotte rappelée", a
   await action("advance", {seconds: 2});
   await page.addInitScript(world => localStorage.setItem("perigee-universe", String(world)), id);
   await page.goto("/#installations");
+  const operations = page.getByRole("navigation", {name: "Raccourcis orbitaux"});
+  const idleFleet = operations.getByRole("link", {name: "Aucun mouvement de flotte"});
+  await expect(idleFleet).toBeVisible();
+  await expect(operations).toBeVisible();
+  const reserves = await page.getByRole("banner", {name: "Réserves de la colonie"}).boundingBox();
+  const shortcuts = await operations.boundingBox();
+  expect(shortcuts?.y).toBe((reserves?.y ?? 0) + (reserves?.height ?? 0));
+  await operations.getByRole("link", {name: "Historique des chantiers"}).click();
+  await expect(page).toHaveURL(/#journal$/);
   await page.getByRole("link", {name: "Installations", exact: true}).click();
   await page.getByRole("button", {name: /Chantier spatial · niveau/}).click();
   const detail = page.getByRole("article").filter({has: page.getByRole("heading", {name: "Chantier spatial"})});
@@ -38,23 +47,60 @@ test("fabrique un éclaireur, trace sa route et retrouve la flotte rappelée", a
   await page.screenshot({path: testInfo.outputPath("chantier-spatial.png")});
   await action("advance", {seconds: 2});
   await expect(page.getByText("Aucun lot en fabrication.")).toBeVisible();
-  await page.getByRole("link", {name: "Galaxie", exact: true}).click();
-  const position = home.position % 4 + 1;
+  await page.getByRole("button", {name: /Satellite solaire/}).click();
+  await expect(page.getByText("d’énergie par satellite", {exact: false})).toBeVisible();
+  await expect(page.locator(".fleet-catalog img")).toHaveAttribute("src", "/media/assets/ships/solar_satellite.webp");
+  await expect.poll(() => page.locator(".fleet-catalog img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole("button", {name: "Fabriquer le lot"}).click();
+  await expect(page.getByText("1 × Satellite solaire")).toBeVisible();
+  await action("advance", {seconds: 2});
+  await expect(page.getByText("1 en orbite", {exact: false})).toBeVisible();
+  await operations.getByRole("link", {name: "Carte des systèmes"}).click();
+  const position = home.position % 8 + 1;
   await page.getByRole("button", {name: `Tracer une route vers la position ${position}`}).click();
   await expect(page.getByLabel("Position", {exact: true})).toHaveValue(String(position));
   await page.getByLabel("Éclaireur orbital", {exact: true}).fill("1");
   await expect(page.getByText("Volatils à réserver")).toBeVisible();
   await page.getByRole("button", {name: "Lancer la flotte"}).click();
   await expect(page.getByText("1 / 2 créneaux occupés")).toBeVisible();
+  await page.getByRole("link", {name: "Ressources", exact: true}).click();
+  const activeFleet = operations.getByRole("link", {name: "1 mouvement de flotte"});
+  await expect(activeFleet).toBeVisible();
+  await activeFleet.click();
+  await expect(activeFleet).toHaveAttribute("aria-current", "page");
   await page.setViewportSize({width: 390, height: 844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({path: testInfo.outputPath("flotte-mobile.png"), fullPage: true});
   await page.getByRole("button", {name: "Rappeler"}).click();
   await expect(page.getByText("Flotte rappelée.")).toBeVisible();
   await action("advance", {seconds: 1});
   await page.reload();
   await expect(page.getByText("0 / 2 créneaux occupés")).toBeVisible();
+  await expect(idleFleet).toBeVisible();
   await expect(page.getByText("Flotte rappelée.")).toBeVisible();
   await expect(page.getByLabel("Éclaireur orbital", {exact: true})).toBeEnabled();
+
+  await operations.getByRole("link", {name: "Carte des systèmes"}).click();
+  const system = home.system % 2 + 1;
+  const observed: GalaxySystem = await (await request.get(`${path}/galaxy/1/${system}`)).json();
+  const rival = observed.rivals[0];
+  await page.getByLabel("Système", {exact: true}).fill(String(system));
+  await page.getByRole("button", {name: "Aller", exact: true}).click();
+  await expect(page.getByText(rival.faction, {exact: true})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.screenshot({path: testInfo.outputPath("galaxie-rivale.png"), fullPage: true});
+  await page.getByRole("button", {name: `Espionner la position ${rival.position}`}).click();
+  await expect(page.getByLabel("Mission")).toHaveValue("spy");
+  await expect(page.getByLabel("Position", {exact: true})).toHaveValue(String(rival.position));
+  await expect(page.getByLabel("Éclaireur orbital", {exact: true})).toHaveValue("1");
+  await page.getByRole("button", {name: "Lancer la flotte"}).click();
+  await expect(activeFleet).toBeVisible();
+  const inFlight: Snapshot = await (await request.get(path)).json();
+  await action("advance", {seconds: Math.ceil(inFlight.fleet.active[0].leg_ms * 2 / 1000)});
+  await expect(page.getByText(`Rapport d’espionnage · ${rival.faction}.`)).toBeVisible();
+  await page.reload();
+  await page.getByText("Détails du rapport", {exact: true}).click();
+  await expect(page.getByRole("list", {name: "Réserves estimées"})).toBeVisible();
 });
 
 test("crée un univers, annule un chantier, construit et retrouve le journal", async ({page}, testInfo) => {
@@ -201,11 +247,16 @@ test("configuration personnalisée, arrêt automatique du chantier et WebSocket"
   await page.getByLabel("Nom", {exact: true}).fill("Univers rapide");
   await page.getByLabel("Profil").selectOption("custom");
   await page.getByLabel("Vitesse générale").fill("10");
+  await page.getByLabel("Nombre de rivaux").fill("2");
+  await page.getByLabel("Difficulté des rivaux").selectOption("hard");
+  await page.getByLabel("Attaques rivales").uncheck();
   await page.getByLabel("Activer la console").uncheck();
   await page.getByRole("button", {name: "Créer l’univers"}).click();
   await expect(page.getByRole("heading", {name: "Aster", exact: true})).toBeVisible();
   await expect(page.getByRole("link", {name: "Console"})).toHaveCount(0);
   const id = Number(await page.getByLabel("Univers", {exact: true}).inputValue());
+  const configured: Snapshot = await (await request.get(`/api/universes/${id}`)).json();
+  expect(configured.universe.settings).toMatchObject({bot_count: 2, bot_difficulty: "hard", bot_attacks: false});
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
   await page.getByRole("button", {name: "Fonderie d’alliages · niveau 0"}).click();
   await page.getByRole("button", {name: "Construire Fonderie d’alliages niveau 1"}).click();

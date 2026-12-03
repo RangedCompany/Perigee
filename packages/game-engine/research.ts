@@ -36,7 +36,7 @@ function researchNetwork(world: World, sites: Site[]): Institute[] {
     .sort((a, b) => b.level - a.level || a.colony - b.colony).slice(0, links + 1);
 }
 
-function studyQuote(world: World, rules: Registry, site: Site, network: Institute[], technology: Technology, at: number | null) {
+export function studyQuote(world: World, rules: Registry, site: Site, network: Institute[], technology: Technology, at: number | null) {
   const {durationDivisor, minimumDurationMs} = researchRegistry(world.research_version);
   const levels = world.research_levels;
   const localLevel = site.levels.institute ?? 0;

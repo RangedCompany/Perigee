@@ -45,3 +45,5 @@ La Contrôle de la gravité a un coût de zéro en ressources. Elle demande une 
 - Carburant par étape = `plafond(distance × somme(indice carburant × quantité) × coefficient de carburant / 20)`. Le départ débite deux étapes en volatils. Le fret occupe la somme des capacités de soute des vaisseaux engagés.
 
 La durée et le carburant sont calculés au départ et conservés dans la sauvegarde. Un transport livre des quantités entières, dans la limite de la place disponible calculée à partir du stock exact à l’arrivée.
+
+Le satellite ajoute `6 + plancher((température bornée entre −120 et 120 + 120) / 20)` unités de puissance par exemplaire, avant le coefficient de production d’énergie. À l’arrivée d’un raid, la perte vaut le minimum entre le nombre de satellites en orbite et le nombre de patrouilleurs engagés.

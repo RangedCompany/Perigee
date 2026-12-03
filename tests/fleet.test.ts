@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { eq } from "drizzle-orm";
-import { colonies, events, universes } from "../packages/database/schema.js";
-import { fleetV1, flightMetrics } from "../packages/game-data/fleet.js";
+import { colonies, events, opponents, universes } from "../packages/database/schema.js";
+import { fleetV1, flightMetrics, satelliteEnergy, solarSatellite } from "../packages/game-data/fleet.js";
 import { settingsFor } from "../packages/game-data/index.js";
 import { Game } from "../packages/game-engine/index.js";
 import type { FleetMission } from "../packages/shared/index.js";
@@ -145,4 +145,76 @@ test("une erreur SQLite pendant le règlement annule les écritures et permet un
   expect(db.db.select().from(events).where(eq(events.id, flight.id)).get()?.status).toBe("pending");
   db.sqlite.exec("DROP TRIGGER refuse_event;");
   expect(advance(Math.ceil(flight.leg_ms / 1000)).colonies).toHaveLength(2);
+});
+
+test("une colonie rivale est reproductible et un espionnage livre un rapport sauvegardé", () => {
+  world = game.create({name: "Observation", seed: "secteur-rival", mode: "custom",
+    settings: {galaxies: 1, systems: 2, positions: 8, bot_count: 2, bot_attacks: false}});
+  const colony = state().colonies[0];
+  home = colony.id;
+  const system = colony.system % 2 + 1;
+  const [rival] = game.galaxy(world, 1, system).rivals;
+  const destination = {galaxy: 1, system, position: rival.position};
+  fitHome({ships: {scout: "1", settler: "1", freighter: "1"}, stocks: ["500", "500", "100"]});
+  const order = {colony: home, command: "espionnage", mission: "spy", destination, ships: {scout: 1}, cargo: ["0", "0", "0"]};
+  expect(() => game.state(world, "launchFleet", {...order, mission: "settle", ships: {settler: 1}})).toThrow(/occupée/);
+  expect(() => game.state(world, "launchFleet", {...order, destination: {...destination, position: rival.position % 8 + 1}}))
+    .toThrow(/colonie rivale/);
+  expect(() => game.state(world, "launchFleet", {...order, ships: {freighter: 1}})).toThrow(/éclaireur/);
+  expect(state().colonies[0].stocks[2]).toBe("100");
+  const flight = game.state(world, "launchFleet", order).fleet.active[0];
+  expect(flight.intel).toBeUndefined();
+  game.database.db.update(universes).set({research_levels: {survey: 1}}).where(eq(universes.id, world)).run();
+  const observed = advance(Math.ceil(flight.leg_ms / 1000)).fleet.active[0];
+  expect(observed.phase).toBe("returning");
+  expect(observed.intel).toMatchObject({target: rival, stocks: [expect.any(String), expect.any(String), expect.any(String)],
+    installations: {foundry: expect.any(Number)}});
+  game.close();
+  wall += flight.leg_ms;
+  game = new Game(path, () => wall);
+  expect(game.settleDue()).toEqual([world]);
+  expect(game.galaxy(world, 1, system).rivals).toEqual([rival]);
+  expect(state().fleet.history[0].intel).toEqual(observed.intel);
+  expect(state().colonies[0].ships.scout).toBe("1");
+});
+
+test("les rivaux se développent et attaquent sans espionnage, puis les pertes orbitales survivent à la reprise", () => {
+  world = game.create({name: "Frontière", seed: "attaque-orbitale", mode: "custom",
+    settings: {galaxies: 1, systems: 2, positions: 8, bot_count: 1, bot_difficulty: "hard",
+      economy_speed: 100, construction_speed: 10, fleet_war_speed: 10}});
+  const colony = state().colonies[0];
+  home = colony.id;
+  expect(state().universe.settings).toMatchObject({bot_count: 1, bot_difficulty: "hard", bot_attacks: true});
+  const initial = game.database.db.select().from(opponents).where(eq(opponents.universe_id, world)).get()!;
+  expect(initial.levels).toEqual({});
+  expect(initial.project).toBeNull();
+  fitHome({levels: {shipyard: 1, foundry: 1}, stocks: ["5000", "5000", "5000"]});
+  const built = game.state(world, "buildShips", {colony: home, command: "panneaux", ship: solarSatellite.id, quantity: 4});
+  expect(built.colonies[0].ship_orders[0].cost).toEqual(["72", "48", "0"]);
+  expect(built.colonies[0].power.generated).toBe("0");
+  const powered = advance(1).colonies[0];
+  const unit = satelliteEnergy(powered.temperature);
+  expect(powered.ships[solarSatellite.id]).toBe("4");
+  expect(powered.power.generated).toBe(String(unit * 4));
+  expect(() => game.state(world, "launchFleet", {colony: home, command: "satellites-en-vol", mission: "survey",
+    destination: {galaxy: 1, system: initial.system, position: initial.position}, ships: {[solarSatellite.id]: 1},
+    cargo: ["0", "0", "0"]})).toThrow(/restent en orbite/);
+  const launched = advance(7200);
+  const enemy = game.database.db.select().from(opponents).where(eq(opponents.id, initial.id)).get()!;
+  expect(enemy.levels).toMatchObject({foundry: expect.any(Number), shipyard: expect.any(Number)});
+  expect(enemy.research_levels.combustion).toBeGreaterThan(0);
+  expect(launched.fleet.active).toHaveLength(0);
+  const raid = launched.fleet.raids[0];
+  expect(raid).toMatchObject({opponent: enemy.id, colony_id: home, cutters: 3});
+  game.close();
+  wall += raid.due_ms - launched.universe.simulated_ms;
+  game = new Game(path, () => wall);
+  expect(game.settleDue()).toEqual([world]);
+  const attacked = state();
+  expect(attacked.fleet.raids).toEqual([]);
+  expect(attacked.fleet.raid_history[0]).toMatchObject({id: raid.id, destroyed_satellites: "3"});
+  expect(attacked.colonies[0].ships[solarSatellite.id]).toBe("1");
+  expect(attacked.colonies[0].power.generated).toBe(String(unit));
+  expect(attacked.colonies[0].levels).toEqual(powered.levels);
+  expect(game.settleDue()).toEqual([]);
 });

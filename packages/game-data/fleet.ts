@@ -10,23 +10,34 @@ export const shipyard: Building = {
   requires: {fabricator: 1},
 };
 
+export const solarSatellite = {
+  id: "solar_satellite", kind: "orbital", name: "Satellite solaire", role: "Produit de l’énergie en orbite",
+  description: "Ses panneaux alimentent la colonie sans occuper de parcelle. Une attaque orbitale peut le détruire.",
+  baseCosts: [18, 12, 0], yard: 1, requires: {}, seconds: 45,
+} satisfies Ship;
+
+export function satelliteEnergy(temperature: number) {
+  return 6 + Math.floor((Math.max(-120, Math.min(120, temperature)) + 120) / 20);
+}
+
 const ships: Ship[] = [
-  {id: "scout", name: "Éclaireur orbital", role: "Relève les sites orbitaux",
+  {id: "scout", kind: "mobile", name: "Éclaireur orbital", role: "Relève les sites orbitaux",
     description: "Une coque légère qui cartographie les coordonnées visitées et relève leur occupation.",
     baseCosts: [120, 55, 0], yard: 1, requires: {}, seconds: 90, propulsion: "combustion", speed: 12, fuel: 1, cargo: 40},
-  {id: "freighter", name: "Cargo de transfert", role: "Transporte les ressources",
+  {id: "freighter", kind: "mobile", name: "Cargo de transfert", role: "Transporte les ressources",
     description: "Des conteneurs arrimés sur une poutre centrale forment une soute de grande capacité.",
     baseCosts: [390, 180, 25], yard: 1, requires: {combustion: 1}, seconds: 220,
     propulsion: "combustion", speed: 8, fuel: 3, cargo: 1500},
-  {id: "settler", name: "Vaisseau de colonisation", role: "Fonde une colonie",
+  {id: "settler", kind: "mobile", name: "Vaisseau de colonisation", role: "Fonde une colonie",
     description: "Les modules d’habitat et les ateliers de bord constituent le premier établissement à l’arrivée.",
     baseCosts: [2200, 1250, 350], yard: 2, requires: {impulse: 1, cartography: 1}, seconds: 900,
     propulsion: "impulse", speed: 6, fuel: 7, cargo: 2000},
+  solarSatellite,
 ];
 
 export const fleetV1 = {version: 1, ships, queueLimit: 10, batchLimit: 1000, baseSlots: 2, maxSlots: 10};
 export const missionNames: Record<FleetMission, string> = {
-  survey: "Reconnaissance", transport: "Transport", deploy: "Stationnement", settle: "Colonisation",
+  survey: "Reconnaissance", spy: "Espionnage", transport: "Transport", deploy: "Stationnement", settle: "Colonisation",
 };
 
 export function fleetRegistry(version: number) {
@@ -43,7 +54,7 @@ export function flightMetrics(origin: Coordinates, destination: Coordinates, shi
   let capacity = 0n;
   for (const ship of ships) {
     const count = counts[ship.id] ?? 0;
-    if (!count) continue;
+    if (!count || ship.kind !== "mobile") continue;
     const effective = new Fraction(ship.speed * (100 + 10 * (levels[ship.propulsion] ?? 0)), 100);
     if (!speed || effective.lessThan(speed)) speed = effective;
     fuelRate += BigInt(count) * BigInt(ship.fuel);

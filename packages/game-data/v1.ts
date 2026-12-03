@@ -31,6 +31,9 @@ const data: Omit<Registry, "buildings"> & {buildings: BuildingData[]} = {
   "base_power": 12,
   "base_fields": 140,
   "settings": {
+    "bot_count": 0,
+    "bot_difficulty": "normal",
+    "bot_attacks": true,
     "global_speed": "1",
     "economy_speed": "1",
     "construction_speed": "1",
