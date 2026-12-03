@@ -27,6 +27,7 @@
 | Bâtiments | Chantier spatial, files indépendantes de construction, recherche et fabrication | Vérifiée |
 | Bâtiments | Installations militaires, extension de surface, structures lunaires | À implémenter |
 | Recherche | Laboratoire, registre de 16 technologies, arbre des prérequis, annulation et rattrapage, effets économiques et réseau de laboratoires | Vérifiée |
+| Recherche | File d’univers de dix ordres, prérequis programmés, débit différé, progression et retrait | Vérifiée |
 | Recherche | Propulsion, créneaux de flotte et prérequis de colonisation | Testée |
 | Recherche | Effets et débouchés de combat, renseignement avancé et expédition | À implémenter |
 | Vaisseaux | Trois modèles originaux, fabrication par lots, inventaire, soute, propulsion, consommation et rôles | Vérifiée |

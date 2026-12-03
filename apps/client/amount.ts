@@ -9,8 +9,21 @@ export function compactAmount(value: string | bigint) {
   const amount = BigInt(value);
   const absolute = amount < 0n ? -amount : amount;
   const digits = String(absolute);
-  const group = Math.floor((digits.length - 1) / 3);
+  let group = Math.floor((digits.length - 1) / 3);
   if (group === 0) return exactAmount(amount);
-  const leading = digits.slice(0, digits.length - 3 * group);
-  return `${amount < 0n ? "-" : ""}${leading}${suffixes[group] ?? `e${3 * group}`}`;
+  const scale = 1000n ** BigInt(group);
+  let hundredths = (absolute * 100n + scale / 2n) / scale;
+  if (hundredths === 100_000n) {
+    group += 1;
+    hundredths = 100n;
+  }
+  const decimals = String(hundredths % 100n).padStart(2, "0").replace(/0+$/, "");
+  return `${amount < 0n ? "-" : ""}${hundredths / 100n}${decimals ? `.${decimals}` : ""}${suffixes[group] ?? `e${3 * group}`}`;
+}
+
+export function roundRate(value: string) {
+  const [numerator, denominator = 1n] = value.split("/").map(BigInt);
+  const absolute = numerator < 0n ? -numerator : numerator;
+  const rounded = (absolute + denominator / 2n) / denominator;
+  return numerator < 0n ? -rounded : rounded;
 }

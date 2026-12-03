@@ -4,6 +4,8 @@ La graine détermine les coordonnées et le climat d’Aster. Une partie v2 comm
 
 Les ressources sont l’alliage, la silice et les volatils. La production de base fonctionne sans bâtiment. L’industrie augmente les rendements et exige de l’énergie. En déficit, l’apport industriel baisse proportionnellement. Les générateurs sont eux-mêmes réglables. Un opérateur peut réduire les rendements afin de réallouer l’énergie aux autres installations.
 
+Les taux de production affichés sont arrondis à l’unité. Les montants compacts gardent jusqu’à deux décimales, comme `1.05M` pour 1 050 000. La réserve et la capacité exactes restent consultables dans les infobulles.
+
 La vue **Ressources** regroupe les bâtiments de production, de stockage et d’énergie. La vue **Installations** accueille l’Atelier de construction, qui exige une fonderie et une centrale solaire et accélère les travaux suivants. Chaque niveau consomme une parcelle. À partir de la v2, le premier Extracteur de volatils est accessible sans stock de volatils.
 
 Un déficit d’énergie est signalé avant construction avec le bilan prévu. Le chantier reste disponible si ses autres conditions sont réunies. **Rendements** regroupe les curseurs des mines et générateurs construits. Diminuer le rendement d’une mine réduit proportionnellement sa production nominale et sa demande d’énergie.
@@ -30,7 +32,9 @@ Le **Laboratoire de recherche** occupe une parcelle par niveau. La vue **Recherc
 
 Les hachures signalent les options indisponibles dans l’interface. Une vignette hachurée reste consultable et son survol indique la raison du blocage.
 
-Les niveaux bénéficient à tout l’univers. Une recherche peut avancer en parallèle des chantiers. Son lieu d’origine et son délai sont fixés au départ. En cas d’annulation avant échéance, les ressources payées retournent à cette colonie et le journal conserve l’ordre annulé.
+Les niveaux bénéficient à tout l’univers. La file commune contient jusqu’à dix ordres, dont une étude active qui avance en parallèle des chantiers. La fiche et les raccourcis des vignettes proposent le prochain niveau après ceux déjà programmés. Une technologie peut être ajoutée dès que tous ses niveaux préalables sont acquis ou prévus devant elle. Par exemple, la Démolition ionique peut suivre l’Optique laser aux niveaux 1 et 2.
+
+Chaque ordre indique sa colonie de départ. Le coût est débité dans cette colonie au démarrage, lorsque ses réserves et ses prérequis le permettent. L’annulation d’une recherche active rend ses ressources et le journal conserve l’ordre annulé. Le retrait d’une recherche en attente est gratuit. La file recalcule les niveaux et les estimations. Une étude dont il manque désormais un prérequis attend en tête jusqu’à ce que sa situation change ou que le joueur la retire.
 
 L’Optimisation de la fusion ajoute 6 % de puissance de fusion par niveau. L’Optimisation minière améliore la production des mines de 0,8 % en alliage, 0,5 % en silice et 0,4 % en volatils par niveau. La Démolition ionique réduit de 3 % les coûts de démolition par niveau jusqu’à 60 %.
 

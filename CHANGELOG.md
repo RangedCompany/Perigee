@@ -1,5 +1,11 @@
 # Historique
 
+## File de recherche et affichage des montants
+
+- File de dix recherches par univers, prérequis évalués dans l’ordre prévu, progression sur les vignettes et raccourcis de mise en file.
+- Financement au départ, retrait des ordres en attente et reprise hors ligne.
+- Taux de production arrondis à l’unité, montants compacts jusqu’à deux décimales et réserves exactes dans les infobulles.
+
 ## Chantier spatial et flotte v1
 
 - Chantier constructible et trois vaisseaux civils illustrés. File de dix lots prépayés par colonie, avec progression, annulation et remboursement.

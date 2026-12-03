@@ -13,6 +13,7 @@ export const universes = sqliteTable("universe", {
   rate: integer().notNull().default(1),
   paused: integer({mode: "boolean"}).notNull().default(false),
   research_version: integer().notNull().default(1),
+  research_wake_ms: integer(),
   research_levels: text({mode: "json"}).$type<Record<string, number>>().notNull().default({}),
   fleet_version: integer().notNull().default(1),
 });
@@ -40,6 +41,13 @@ export const constructionQueue = sqliteTable("construction_queue", {
   colony_id: integer().notNull().references(() => colonies.id),
   building: text().notNull(),
   operation: text().$type<ConstructionOperation>().notNull().default("build"),
+});
+
+export const researchQueue = sqliteTable("research_queue", {
+  id: integer().primaryKey({autoIncrement: true}),
+  universe_id: integer().notNull().references(() => universes.id),
+  colony_id: integer().notNull().references(() => colonies.id),
+  technology: text().notNull(),
 });
 
 export const events = sqliteTable("event", {

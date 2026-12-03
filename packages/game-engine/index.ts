@@ -9,7 +9,7 @@ import { researchV1 } from "../game-data/research.js";
 import { CONSTRUCTION_LIMIT, GameError, integer, MAX_MS, record, type Action, type BuildingEffect, type Colony, type Job, type Offer,
   type Snapshot } from "../shared/index.js";
 import { funding, projectJob, quote, type Cursor } from "./construction.js";
-import { activeResearch, researchAction, researchHistory, researchNetwork, researchOffers } from "./research.js";
+import { activeResearch, queuedResearch, researchAction, researchHistory, researchPlan, updateResearchWake } from "./research.js";
 import { fleetAction, fleetView, resolveFleetEvent, shipyardView } from "./fleet.js";
 
 type World = typeof universes.$inferSelect;
@@ -17,7 +17,8 @@ type EventRow = typeof events.$inferSelect;
 type Construction = EventRow & Job;
 type ColonyRow = Omit<typeof colonies.$inferSelect, "stocks"> & Pick<EconomySite, "research"> & { stocks: Fraction[] };
 const schedule = sql`(SELECT universe_id, due_ms FROM event WHERE status = 'pending'
-  UNION ALL SELECT universe_id, construction_wake_ms FROM colony WHERE construction_wake_ms IS NOT NULL)`;
+  UNION ALL SELECT universe_id, construction_wake_ms FROM colony WHERE construction_wake_ms IS NOT NULL
+  UNION ALL SELECT id, research_wake_ms FROM universe WHERE research_wake_ms IS NOT NULL)`;
 
 function constructionEvent(row: EventRow): Construction {
   if (!("building" in row.payload)) throw new Error("Événement de construction invalide.");
@@ -89,14 +90,13 @@ export class Game {
 
   state(id: number, action?: Action, value: unknown = {}, onSettled?: () => void): Snapshot {
     const result = this.progress(id, ({world, colonies, rules, completed}) => {
-      const {wall_ms: _, research_version: version, research_levels: levels, fleet_version: _fleet, ...universe} = world;
+      const {wall_ms: _, research_version: version, research_levels: levels, research_wake_ms: _wake, fleet_version: _fleet, ...universe} = world;
       const db = this.database.db;
-      const active = activeResearch(db, id);
       const sites = [...colonies.values()];
-      const network = researchNetwork(world, sites);
-      const state = {universe, research: {version, levels, active, history: researchHistory(db, id)}, fleet: fleetView(db, world),
+      const {offers, ...plan} = researchPlan(db, world, rules, sites);
+      const state = {universe, research: {version, levels, ...plan, history: researchHistory(db, id)}, fleet: fleetView(db, world),
         colonies: sites.map(colony => ({...this.colonyView(world, colony, rules),
-          ...shipyardView(db, world, rules, colony), research_offers: researchOffers(world, rules, colony, network, active)}))};
+          ...shipyardView(db, world, rules, colony), research_offers: offers(colony.id)}))};
       return {state, completed};
     }, action, value);
     if (result.completed) onSettled?.();
@@ -150,7 +150,8 @@ export class Game {
       }
       const eligible = and(eq(events.universe_id, id), eq(events.status, "pending"), lte(events.due_ms, target));
       const sharedEvents = and(eligible, inArray(events.kind, ["research", "fleet"]));
-      const fullCatchup = includeAll || Boolean(db.select({id: events.id}).from(events).where(sharedEvents).get());
+      const fullCatchup = includeAll || queuedResearch(db, id).length > 0
+        || Boolean(db.select({id: events.id}).from(events).where(sharedEvents).get());
       const rows = new Map<number, ColonyRow>();
       const relevant = and(eq(colonies.universe_id, id), fullCatchup ? undefined : or(
         lte(colonies.construction_wake_ms, target),
@@ -159,6 +160,19 @@ export class Game {
       const research = {version: world.research_version, levels: world.research_levels};
       for (const row of records) rows.set(row.id, {...row, stocks: row.stocks.map(Fraction.parse), research});
       let completed = false;
+      const refreshResearch = (at: number, startReady = false) => {
+        const head = queuedResearch(db, id)[0];
+        if (!head || activeResearch(db, id)) {
+          world.research_wake_ms = null;
+          return;
+        }
+        const origin = rows.get(head.colony_id)!;
+        this.produceColony(world, origin, rules, at);
+        if (updateResearchWake(db, world, rules, origin, [...rows.values()], head, at, startReady)) {
+          this.advanceColony(world, origin, rules, at, 0);
+          completed = true;
+        }
+      };
       for (;;) {
         const event = db.select().from(events).where(eligible).orderBy(events.due_ms, events.id).get();
         let next: {colony: ColonyRow; at: number} | undefined;
@@ -166,8 +180,14 @@ export class Game {
           const at = colony.construction_wake_ms;
           if (at !== null && at <= target && (!next || at < next.at)) next = {colony, at};
         }
-        if (next && (!event || next.at < event.due_ms)) {
+        const researchAt = world.research_wake_ms ?? Infinity;
+        if (next && next.at <= researchAt && (!event || next.at < event.due_ms)) {
           if (this.advanceColony(world, next.colony, rules, next.at)) completed = true;
+          refreshResearch(next.at);
+          continue;
+        }
+        if (researchAt <= target && (!event || researchAt < event.due_ms)) {
+          refreshResearch(researchAt, true);
           continue;
         }
         if (!event) break;
@@ -184,6 +204,7 @@ export class Game {
           // Recalculate funding after a change to stocks or production. Starts at this time wait for due events.
           for (const colony of rows.values()) this.advanceColony(world, colony, rules, event.due_ms, 0);
         }
+        refreshResearch(event.due_ms);
         completed = true;
       }
       for (const colony of rows.values()) this.produceColony(world, colony, rules, target);
@@ -200,7 +221,7 @@ export class Game {
         this.colonyAction(world, colony, rules, action, data);
         if (this.advanceColony(world, colony, rules, target)) completed = true;
       }
-      if (action === "research" || action === "cancelResearch") {
+      if (action === "research" || action === "cancelResearch" || action === "cancelQueuedResearch") {
         const colony = rows.get(integer(data.colony, 1, MAX_MS, "Colonie"));
         if (!colony) throw new GameError("Colonie introuvable.");
         researchAction(db, world, rules, colony, [...rows.values()], action, data);
@@ -212,8 +233,9 @@ export class Game {
         fleetAction(db, world, rules, colony, rows, action, data);
         if (this.advanceColony(world, colony, rules, target)) completed = true;
       }
-      const {wall_ms, simulated_ms, paused, rate, research_levels} = world;
-      db.update(universes).set({wall_ms, simulated_ms, paused, rate, research_levels}).where(eq(universes.id, id)).run();
+      if (action) refreshResearch(target, true);
+      const {wall_ms, simulated_ms, paused, rate, research_levels, research_wake_ms} = world;
+      db.update(universes).set({wall_ms, simulated_ms, paused, rate, research_levels, research_wake_ms}).where(eq(universes.id, id)).run();
       for (const colony of rows.values()) {
         db.update(colonies).set({levels: colony.levels, stocks: colony.stocks.map(String),
           percentages: colony.percentages, last_ms: colony.last_ms, ships: colony.ships,

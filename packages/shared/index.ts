@@ -1,7 +1,8 @@
 export const MAX_MS = Number.MAX_SAFE_INTEGER;
-export const ACTIONS = ["build", "demolish", "cancel", "cancelQueued", "production", "research", "cancelResearch",
+export const ACTIONS = ["build", "demolish", "cancel", "cancelQueued", "production", "research", "cancelResearch", "cancelQueuedResearch",
   "buildShips", "cancelShips", "launchFleet", "recallFleet", "clock", "advance"] as const;
 export const CONSTRUCTION_LIMIT = 10;
+export const RESEARCH_LIMIT = 10;
 export type ConstructionOperation = "build" | "demolish";
 export type Action = typeof ACTIONS[number];
 export type Mode = "standard" | "custom";
@@ -75,13 +76,16 @@ export type Technology = LevelCost & {
 export type ResearchOffer = Pick<Technology, "id" | "name" | "role" | "group" | "description" | "outlook" |
   "requires" | "instituteLevel" | "costMultiplier" | "maxLevel"> & {
   level: number; cost: string[]; power: string; duration_ms: number | null;
-  lab_level: number; reason: string | null;
+  lab_level: number; reason: string | null; funding_warning: string | null;
 };
 export type ResearchJob = {
   id: number; colony_id: number; due_ms: number; start_ms: number; technology: string;
   level: number; cost: string[]; status: Job["status"]; resolved_ms: number | null;
 };
 export type ResearchPayload = Pick<ResearchJob, "technology" | "level" | "start_ms" | "cost">;
+export type QueuedResearch = Omit<ResearchPayload, "start_ms"> & {
+  id: number; colony_id: number; start_ms: number | null; due_ms: number | null; warning: string | null;
+};
 export type Coordinates = {galaxy: number; system: number; position: number};
 export type Ship = {
   id: string; name: string; role: string; description: string; baseCosts: Triple<number>;
@@ -120,7 +124,8 @@ export interface Colony {
 }
 export interface Snapshot {
   universe: World; colonies: Colony[];
-  research: {version: number; levels: Record<string, number>; active: ResearchJob | null; history: ResearchJob[]};
+  research: {version: number; levels: Record<string, number>; planned_levels: Record<string, number>;
+    active: ResearchJob | null; queued: QueuedResearch[]; total: string[]; history: ResearchJob[]};
   fleet: {version: number; limit: number; active: FleetMovement[]; history: FleetMovement[]};
 }
 export interface Asset {

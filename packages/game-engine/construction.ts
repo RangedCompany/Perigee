@@ -37,7 +37,7 @@ export function quote(rules: Registry, settings: Settings, site: Site, cursor: C
   return {level, cost, duration, reason};
 }
 
-export function funding(rules: Registry, settings: Settings, site: Site, cursor: Cursor, cost: bigint[]) {
+export function funding(rules: Registry, settings: Settings, site: Omit<Site, "fields">, cursor: Cursor, cost: bigint[]) {
   for (const phase of productionTimeline(rules, settings, site, cursor.levels, site.percentages, cursor.stocks)) {
     let earliest = phase.start;
     let possible = true;

@@ -29,9 +29,9 @@ Le calculateur de coûts utilise les définitions du registre avant l’arrondi 
 ## Simulation
 
 - L’horloge monotone du processus avance à partir d’une ancre murale. Après redémarrage, la dernière date enregistrée permet le rattrapage.
-- Au démarrage, le Worker traite les échéances déjà dues. Un seul réveil couvre la construction, la recherche, la fabrication, les mouvements de flotte et les têtes de file dont le financement est prévu. À date égale, les événements sont réglés par identifiant avant le démarrage des chantiers qui attendent leur financement.
+- Au démarrage, le Worker traite les échéances déjà dues. Un seul réveil couvre la construction, la recherche, la fabrication, les mouvements de flotte et les têtes de file dont le financement est prévu. À date égale, les événements sont réglés par identifiant, puis les chantiers et enfin la prochaine recherche peuvent démarrer.
 - À la fin d’une recherche, les stocks de toutes les colonies sont intégrés jusqu’à son échéance avec les niveaux précédents. À échéance égale, les chantiers actifs d’identifiant inférieur sont réglés avant le changement technologique. La production suivante et les chantiers en attente utilisent les nouveaux rendements.
-- Le niveau de recherche appartient à l’univers. Le coût est débité dans la colonie de départ. Le Worker fixe l’échéance lors du lancement, traite les reprises et rembourse la colonie d’origine à l’annulation.
+- Les niveaux et la file de recherche appartiennent à l’univers. Le Worker projette les niveaux en suivant la recherche active et les ordres en attente. Il revérifie les prérequis acquis, les laboratoires et le financement de la tête de file. Il fixe son échéance et débite la colonie d’origine au lancement.
 - Le Worker applique le fret et la création de colonies à la date d’arrivée, après intégration des stocks à cette date. Une modification de stock recalcule la prochaine date de financement. Le retour réutilise le même événement et son identifiant.
 - Chaque colonie a un curseur de production. Une résolution en arrière-plan charge les colonies concernées, règle leur économie par segments jusqu’à l’échéance, puis conserve l’état. Le snapshot REST rattrape le stock des colonies qu’il affiche.
 - L’horloge, les stocks, les niveaux et les événements sont modifiés dans la même transaction. Une annulation exige l’identifiant du chantier actif. Une construction exige le niveau proposé à la lecture.
@@ -48,8 +48,9 @@ Le calculateur de coûts utilise les définitions du registre avant l’arrondi 
 | `GET /api/universes/{id}` | État, stocks et offres de construction calculés côté serveur. |
 | `POST /api/universes/{id}/build`, `/cancel`, `/production` | Démarrage, annulation et modulation du rendement. |
 | `POST /api/universes/{id}/cancelQueued` | Retrait d’un ordre en attente. |
-| `POST /api/universes/{id}/research` | Lance une étude avec `colony`, `technology` et le niveau `level` indiqué par l’offre. |
+| `POST /api/universes/{id}/research` | Programme une étude avec `colony`, `technology` et le niveau `level` indiqué par l’offre projetée. |
 | `POST /api/universes/{id}/cancelResearch` | Annule la recherche active à partir de `colony` et de l’identifiant `event`. |
+| `POST /api/universes/{id}/cancelQueuedResearch` | Retire une recherche en attente à partir de `colony` et de son identifiant `event` dans la file. |
 | `POST /api/universes/{id}/buildShips` | Réserve un lot avec `colony`, `ship`, `quantity` et un identifiant unique `command`. |
 | `POST /api/universes/{id}/launchFleet` | Envoie une flotte avec `colony`, `mission`, `destination`, `ships`, `cargo` et `command`. Le fret est un triplet de chaînes entières. |
 | `POST /api/universes/{id}/cancelShips`, `/recallFleet` | Annule un lot ou rappelle une flotte à l’aller, en indiquant `colony` et `event`. |

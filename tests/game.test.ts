@@ -280,7 +280,8 @@ describe("simulation et SQLite", () => {
     const migrated = new Game(previous, () => wall);
     try {
       expect(migrated.state(1).colonies[0].stocks[0]).toBe("440");
-      expect(migrated.state(1).research).toEqual({version: 1, levels: {}, active: null, history: []});
+      expect(migrated.state(1).research).toEqual({version: 1, levels: {}, planned_levels: {},
+        active: null, queued: [], history: [], total: ["0", "0", "0"]});
       expect(migrated.state(1).fleet).toEqual({version: 1, limit: 2, active: [], history: []});
       expect(migrated.state(1).colonies[0].ships).toEqual({});
       expect(migrated.database.db.select().from(colonies).get()?.stocks[0]).toBe("881/2");
@@ -304,7 +305,7 @@ describe("simulation et SQLite", () => {
     const active = study.research.active!;
     expect(active.due_ms - active.start_ms).toBe(215_000);
     expect(study.colonies[0].stocks).toEqual(before.map((stock, index) => String(BigInt(stock) - BigInt(active.cost[index]))));
-    expect(() => game.state(world, "research", command)).toThrow(/déjà en cours/);
+    expect(() => game.state(world, "research", command)).toThrow(/niveau a changé/);
     const cancel = {colony: id, event: active.id};
     expect(game.state(world, "cancelResearch", cancel).colonies[0].stocks).toEqual(before);
     expect(() => game.state(world, "cancelResearch", cancel)).toThrow(/plus disponible/);
@@ -320,6 +321,90 @@ describe("simulation et SQLite", () => {
     expect(finished.colonies[0].research_offers.find(item => item.id === "optics")?.cost).toEqual(["481", "314", "0"]);
     expect(() => game.state(world, "research", command)).toThrow(/niveau a changé/);
     expect(game.state(world).research.history).toEqual(finished.research.history);
+  });
+
+  test("les niveaux de recherche prévus débloquent les dépendances et la file reprend hors ligne", () => {
+    const world = create({research_speed: 1000});
+    const id = colony(world).id;
+    game.database.db.update(colonies).set({levels: {institute: 3}, stocks: ["5000", "5000", "5000"]}).where(eq(colonies.id, id)).run();
+    const add = (technology: string, level: number) => game.state(world, "research", {colony: id, technology, level});
+    const remove = (event: number) => game.state(world, "cancelQueuedResearch", {colony: id, event});
+    const active = add("optics", 1);
+    expect(() => add("ions", 1)).toThrow(/Prérequis incomplets/);
+    add("optics", 2);
+    const planned = add("ions", 1);
+    expect(planned.research.levels).toEqual({});
+    expect(planned.research.planned_levels).toEqual({optics: 2, ions: 1});
+    expect(planned.research.queued.map(({technology, level}) => [technology, level])).toEqual([["optics", 2], ["ions", 1]]);
+    expect(planned.research.total).toEqual(["1181", "1344", "160"]);
+    expect(planned.colonies[0].stocks).toEqual(active.colonies[0].stocks);
+    const [optics, ions] = planned.research.queued;
+    expect(remove(optics.id).research.queued[0]).toMatchObject({technology: "ions", start_ms: null, warning: "Prérequis incomplets."});
+    expect(() => remove(optics.id)).toThrow(/plus en attente/);
+    expect(remove(ions.id).colonies[0].stocks).toEqual(active.colonies[0].stocks);
+    add("optics", 2);
+    add("ions", 1);
+    restart();
+    wall += 3_460;
+    expect(game.settleDue()).toEqual([world]);
+    const after = game.state(world);
+    expect(after.research.levels).toEqual({optics: 2, ions: 1});
+    expect(after.research.active).toBeNull();
+    expect(after.research.queued).toHaveLength(0);
+    expect(after.research.history.map(({technology, level, resolved_ms}) => [technology, level, resolved_ms]))
+      .toEqual([["ions", 1, 3460], ["optics", 2, 2000], ["optics", 1, 1000]]);
+    expect(after.colonies[0].stocks).toEqual(["3819", "3656", "4840"]);
+  });
+
+  test("attend le financement de la tête de file, réveille le Worker et ne débite qu’au départ", () => {
+    const world = create();
+    const id = colony(world).id;
+    game.database.db.update(colonies).set({levels: {institute: 1}, stocks: ["259", "300", "0"]}).where(eq(colonies.id, id)).run();
+    const order = game.state(world, "research", {colony: id, technology: "optics", level: 1});
+    expect(order.research.active).toBeNull();
+    expect(order.research.queued[0]).toMatchObject({start_ms: 120_000, cost: ["260", "170", "0"]});
+    expect(order.colonies[0].stocks).toEqual(["259", "300", "0"]);
+    const absent = game.state(world, "cancelQueuedResearch", {colony: id, event: order.research.queued[0].id});
+    expect(absent.colonies[0].stocks).toEqual(order.colonies[0].stocks);
+    game.state(world, "research", {colony: id, technology: "optics", level: 1});
+    expect(game.nextWake()).toBe(120_000);
+    restart();
+    wall += 120_000;
+    expect(game.settleDue()).toEqual([world]);
+    const started = game.state(world);
+    expect(started.research.active?.start_ms).toBe(120_000);
+    expect(started.research.queued).toHaveLength(0);
+    expect(started.colonies[0].stocks).toEqual(["0", "130", "0"]);
+    expect(game.settleDue()).toEqual([]);
+  });
+
+  test("la file de recherche accepte dix ordres au total, puis recalcule les niveaux après un retrait", () => {
+    const world = create({storage: 100});
+    const id = colony(world).id;
+    game.database.db.update(colonies).set({levels: {institute: 1}, stocks: ["500000", "500000", "0"]}).where(eq(colonies.id, id)).run();
+    const add = (level: number) => game.state(world, "research", {colony: id, technology: "optics", level});
+    for (let level = 1; level <= 10; level++) add(level);
+    expect(() => add(11)).toThrow(/file de recherche est pleine/);
+    const active = game.state(world).research.active!;
+    const after = game.state(world, "cancelResearch", {colony: id, event: active.id});
+    expect(after.research.active).toMatchObject({level: 1, cost: active.cost});
+    expect(after.research.queued.map(job => job.level)).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(after.colonies[0].stocks).toEqual(["499740", "499830", "0"]);
+  });
+
+  test("deux têtes de file financées au même instant ne débitent pas deux fois les mêmes réserves", () => {
+    const world = create({overrides: {foundry: {cost: "2.74"}}});
+    const id = colony(world).id;
+    game.database.db.update(colonies).set({levels: {institute: 1}, stocks: ["259", "500", "0"]}).where(eq(colonies.id, id)).run();
+    const study = game.state(world, "research", {colony: id, technology: "optics", level: 1});
+    expect(study.research.queued[0].start_ms).toBe(120_000);
+    expect(build(world).queued[0].start_ms).toBe(120_000);
+    wall += 120_000;
+    const after = game.state(world);
+    expect(after.colonies[0].construction?.payload.cost[0]).toBe("260");
+    expect(after.research.active).toBeNull();
+    expect(after.research.queued[0].start_ms).toBeGreaterThan(120_000);
+    expect(after.colonies[0].stocks[0]).toBe("0");
   });
 
   test("le relais compte les instituts admissibles et le bonus économique débute à l’échéance", () => {

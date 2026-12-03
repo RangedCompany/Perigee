@@ -1,10 +1,10 @@
 import { createRoot } from "react-dom/client";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CONSTRUCTION_LIMIT, MAX_MS, type Action, type Asset, type BuildingEffect, type Colony, type GalaxySystem,
+import { CONSTRUCTION_LIMIT, MAX_MS, RESEARCH_LIMIT, type Action, type Asset, type BuildingEffect, type Colony, type GalaxySystem,
   type Coordinates, type FleetMission, type Offer, type ResearchOffer, type Snapshot, type World, type WorldSummary } from "../../packages/shared/index.js";
 import { fleetV1, flightMetrics, missionNames } from "../../packages/game-data/fleet.js";
 import { serverFactors, universePresets, type PresetId } from "../../packages/game-data/universe-presets.js";
-import { compactAmount, exactAmount as qty } from "./amount.js";
+import { compactAmount, exactAmount as qty, roundRate } from "./amount.js";
 import "./style.css";
 
 const number = new Intl.NumberFormat("fr-FR");
@@ -39,15 +39,6 @@ function rationalFloor(value: string) {
   return BigInt(numerator) / BigInt(denominator);
 }
 
-function readableRate(value: string) {
-  const [numerator, denominator = 1n] = value.split("/").map(BigInt);
-  const negative = numerator < 0n;
-  const scaled = (negative ? -numerator : numerator) * 1000n / denominator;
-  if (scaled === 0n && numerator !== 0n) return negative ? "−< 0,001" : "< 0,001";
-  const decimals = String(scaled % 1000n).padStart(3, "0").replace(/0+$/, "");
-  return `${negative ? "−" : ""}${qty(scaled / 1000n)}${decimals ? `,${decimals}` : ""}`;
-}
-
 function Amount({value}: {value: string | bigint}) {
   const exact = qty(value);
   const compact = compactAmount(value);
@@ -56,8 +47,9 @@ function Amount({value}: {value: string | bigint}) {
   </span>;
 }
 
-function SignedAmount({value}: {value: string}) {
-  return <>{!value.startsWith("-") && "+"}<Amount value={value} /></>;
+function SignedRate({value}: {value: string}) {
+  const rate = roundRate(value);
+  return <>{rate > 0n && "+"}{qty(rate)}</>;
 }
 
 function energyShortfall(value: string) {
@@ -116,11 +108,11 @@ function Resources({colony}: {colony?: Colony}) {
         return <div className="reserve reserve-details" key={resource} tabIndex={0} aria-describedby={tooltip}>
           <ResourceIcon resource={resource} />
           <div><small>{resourceNames[resource]}</small><strong><Amount value={colony.stocks[index]} /></strong></div>
-          {colony.hourly[index] !== "0" && <span className="income"><SignedAmount value={colony.hourly[index]} />/h</span>}
+          {roundRate(detail.per_hour) !== 0n && <span className="income"><SignedRate value={detail.per_hour} />/h</span>}
           <div className="reserve-tooltip" role="tooltip" id={tooltip}>
             <dl><div><dt>En réserve</dt><dd>{qty(colony.stocks[index])}</dd></div>
-              <div><dt>Production / h</dt><dd>{readableRate(detail.per_hour)}</dd></div>
-              <div><dt>Production / min</dt><dd>{readableRate(detail.per_minute)}</dd></div>
+              <div><dt>Production / h</dt><dd>{qty(roundRate(detail.per_hour))}</dd></div>
+              <div><dt>Production / min</dt><dd>{qty(roundRate(detail.per_minute))}</dd></div>
               <div><dt>Capacité maximale</dt><dd>{qty(colony.capacity[index])}</dd></div>
               <div><dt>Plein dans</dt><dd>{fill === 0 ? "Plein" : fill === null
                 ? (detail.per_hour.startsWith("-") ? "Réserve en baisse" : detail.per_hour === "0" ? "Production nulle" : "Indéterminé")
@@ -153,6 +145,17 @@ function useSimulatedTime(world: World, sampled: number, running: boolean) {
   return world.simulated_ms + (world.paused ? 0 : Math.max(0, now - sampled) * world.rate);
 }
 
+function QueuePanel({title, count, limit, total, listLabel, emptyLink, children}: {
+  title: string; count: number; limit: number; total: string[]; listLabel: string; emptyLink?: ReactNode; children: ReactNode;
+}) {
+  return <section className="panel construction-queue"><h2>{title} <span>{count} / {limit}</span></h2>
+    {count === 0 ? <div className="queue-body idle"><span>File vide</span>{emptyLink}</div> :
+      <><ol className="queue-list" aria-label={listLabel}>{children}</ol>
+        <div className="queue-total"><strong title="Inclut l’ordre en cours, déjà payé.">Coût total</strong>
+          <Cost values={total} label="Coût total de la file" /></div></>}
+  </section>;
+}
+
 function Queue({colony, send, now, showResourceLink = false}: {
   colony: Colony; send: Send; now: number; showResourceLink?: boolean;
 }) {
@@ -160,10 +163,9 @@ function Queue({colony, send, now, showResourceLink = false}: {
   const count = colony.queued.length + Number(Boolean(event));
   const remaining = (date: number) => duration(date - now);
   const name = (id: string) => colony.buildings.find(item => item.id === id)?.name ?? id;
-  return <section className="panel construction-queue"><h2>File de construction <span>{count} / {CONSTRUCTION_LIMIT}</span></h2>
-    {count === 0 ? <div className="queue-body idle"><span>File vide</span>
-      {showResourceLink && <a href="#industry">Ouvrir les ressources ↗</a>}</div> :
-      <><ol className="queue-list" aria-label="Chantiers programmés">
+  return <QueuePanel title="File de construction" count={count} limit={CONSTRUCTION_LIMIT}
+    total={colony.construction_total} listLabel="Chantiers programmés"
+    emptyLink={showResourceLink && <a href="#industry">Ouvrir les ressources ↗</a>}>
         {event && <li className="queue-body"><div className="queue-job">
           <strong title={name(event.payload.building)}>{name(event.payload.building)}</strong>
           <span className="sr-only">{event.payload.operation === "demolish" ? `Démolition vers le niveau ${event.payload.level}`
@@ -181,9 +183,7 @@ function Queue({colony, send, now, showResourceLink = false}: {
           <button className="quiet queue-dismiss" aria-label={`Retirer ${name(job.building)} niveau ${job.level}`} title="Retirer"
             onClick={() => send("cancelQueued", {colony: colony.id, event: job.id})}>×</button></div>
         </li>)}
-      </ol><div className="queue-total"><strong title="Inclut le chantier en cours, déjà payé.">Coût total</strong>
-        <Cost values={colony.construction_total} label="Coût total de la file" /></div></>}
-  </section>;
+  </QueuePanel>;
 }
 
 function Overview({snapshot, colony, art, sampled, send}: {
@@ -191,7 +191,7 @@ function Overview({snapshot, colony, art, sampled, send}: {
 }) {
   const fields = Object.values(colony.levels).reduce((total, level) => total + level, 0);
   const now = useSimulatedTime(snapshot.universe, sampled,
-    Boolean(snapshot.research.active || colony.construction || colony.queued.some(job => job.start_ms !== null)));
+    Boolean(snapshot.research.active || snapshot.research.queued.length || colony.construction || colony.queued.some(job => job.start_ms !== null)));
   return <>
     <section className="hero"><div className="planet" aria-hidden="true"><Picture art={art} id="aster" type="optimized" /></div>
       <div className="hero-copy"><p className="eyebrow">Vue orbitale · {snapshot.universe.name}</p>
@@ -205,13 +205,14 @@ function Overview({snapshot, colony, art, sampled, send}: {
           <span className="resource-label"><ResourceIcon resource={resource} />{resourceNames[resource]}</span>
         </th>
           <td><Amount value={colony.stocks[index]} /></td><td><Amount value={colony.capacity[index]} /></td>
-          <td><SignedAmount value={colony.hourly[index]} /></td></tr>)}</tbody></table></section>
+          <td><SignedRate value={colony.resource_details[index].per_hour} /></td></tr>)}</tbody></table></section>
     <section className="panel inset"><h2>Multiplicateurs d’univers</h2>
       <Multipliers values={snapshot.universe.settings} />
       {snapshot.universe.rule_version === 1 && <p className="detail">Règles v1 · l’économie accélère uniquement la production.</p>}
       <p className="detail">Les coefficients de flotte et de carburant sont enregistrés pour les systèmes à venir.</p>
     </section>
-    {snapshot.research.active && <ResearchProgress snapshot={snapshot} now={now} />}
+    {(snapshot.research.active || snapshot.research.queued.length > 0) &&
+      <ResearchQueue snapshot={snapshot} colony={colony} now={now} send={send} />}
     {(colony.ship_orders.length > 0 || snapshot.fleet.active.length > 0) && <section className="panel inset fleet-heading">
       {colony.ship_orders.length > 0 && <a href="#shipyard">Lots en fabrication · {colony.ship_orders.length}</a>}
       {snapshot.fleet.active.length > 0 && <a href="#fleet">Flottes en vol · {snapshot.fleet.active.length}</a>}
@@ -223,23 +224,39 @@ function Overview({snapshot, colony, art, sampled, send}: {
 const researchGroups = {industry: "Sciences appliquées", navigation: "Propulsion et transit",
   logistics: "Exploration et coordination", defense: "Systèmes tactiques"};
 
-function ResearchProgress({snapshot, now, cancel, busy}: {
-  snapshot: Snapshot; now: number; cancel?: () => void; busy?: boolean;
+function ResearchQueue({snapshot, colony, now, send, busy}: {
+  snapshot: Snapshot; colony: Colony; now: number; send: Send; busy?: boolean;
 }) {
-  const active = snapshot.research.active;
-  if (!active) return null;
-  const name = snapshot.colonies[0]?.research_offers.find(item => item.id === active.technology)?.name;
-  const origin = snapshot.colonies.find(item => item.id === active.colony_id)?.name;
-  return <section className="panel research-progress"><h2>Recherche en cours</h2>
-    <div className="queue-body">
-      <div><strong>{name} · niv. {active.level}</strong><small>{origin}</small></div>
-      <time className="countdown">{duration(active.due_ms - now)}</time>
-      {cancel ? <button className="quiet" disabled={busy} onClick={cancel}>Annuler la recherche</button>
-        : <a href="#research">Ouvrir la recherche ↗</a>}
-      <progress aria-label="Progression de la recherche" max={active.due_ms - active.start_ms}
-        value={Math.max(0, Math.min(now, active.due_ms) - active.start_ms)} />
-    </div>
-  </section>;
+  const {active, queued, total} = snapshot.research;
+  const jobs = [...(active ? [{...active, warning: null}] : []), ...queued];
+  return <QueuePanel title="File de recherche" count={jobs.length} limit={RESEARCH_LIMIT} total={total}
+    listLabel="Recherches programmées">
+    {jobs.map((job, index) => {
+      const running = Boolean(active && index === 0);
+      const name = colony.research_offers.find(item => item.id === job.technology)?.name ?? job.technology;
+      const origin = snapshot.colonies.find(item => item.id === job.colony_id)?.name;
+      const date = running ? job.due_ms : job.start_ms;
+      const label = running ? "Annuler la recherche" : `Retirer ${name} niveau ${job.level}`;
+      return <li className="queue-body" key={`${running ? "active" : "queued"}-${job.id}`}>
+        <div className="queue-job"><strong title={name}>{name}</strong>
+          <small title={`${running ? "Fin" : "Démarrage"} · ${origin}`}>Niv. {job.level} · {date === null ? "En attente" :
+            <time className={running ? "countdown" : undefined}>{duration(date - now)}</time>}</small>
+          {snapshot.colonies.length > 1 && <small>{origin}</small>}
+        </div>
+        <div className="queue-actions">{job.warning && <span className="queue-warning" title={job.warning}
+          role="img" aria-label={job.warning} />}
+          <button type="button" className="quiet queue-dismiss" disabled={busy} aria-label={label} title={label}
+            onClick={() => send(running ? "cancelResearch" : "cancelQueuedResearch", {colony: job.colony_id, event: job.id})}>×</button>
+        </div>
+      </li>;
+    })}
+  </QueuePanel>;
+}
+
+function researchFunding(offer: ResearchOffer, colony: Colony) {
+  if (offer.reason) return null;
+  if (offer.cost.some((cost, index) => BigInt(cost) > BigInt(colony.stocks[index]))) return "Réserves insuffisantes pour démarrer.";
+  return offer.funding_warning;
 }
 
 function ResearchView({snapshot, colony, art, sampled, send, busy}: {
@@ -247,8 +264,8 @@ function ResearchView({snapshot, colony, art, sampled, send, busy}: {
 }) {
   const [selected, select] = useState(colony.research_offers[0].id);
   const detail = useRef<HTMLElement>(null);
-  const {active, levels, history} = snapshot.research;
-  const now = useSimulatedTime(snapshot.universe, sampled, Boolean(active));
+  const {active, levels, planned_levels, queued, history} = snapshot.research;
+  const now = useSimulatedTime(snapshot.universe, sampled, Boolean(active || queued.length));
   const byId = new Map(colony.research_offers.map(item => [item.id, item]));
   const offer = byId.get(selected) ?? colony.research_offers[0];
   const required = Object.entries(offer.requires);
@@ -256,6 +273,9 @@ function ResearchView({snapshot, colony, art, sampled, send, busy}: {
   const institute = colony.levels.institute ?? 0;
   const laboratoryName = colony.buildings.find(item => item.id === "institute")?.name;
   const atMax = offer.level > offer.maxLevel;
+  const detailHint = offer.reason ?? researchFunding(offer, colony);
+  const enqueue = (item: ResearchOffer) => Boolean(active || queued.length || researchFunding(item, colony));
+  const add = (item: ResearchOffer) => send("research", {colony: colony.id, technology: item.id, level: item.level});
   return <div className="building-gallery research-gallery">
     <section id="research-detail" className="panel building-stage" aria-label="Fiche de recherche" ref={detail}>
       <div className="stage-header"><h1>Recherche</h1><a href="#facilities">{laboratoryName} · niv. {institute} ↗</a></div>
@@ -266,9 +286,14 @@ function ResearchView({snapshot, colony, art, sampled, send, busy}: {
           <p>{offer.description}</p>
           <ul className="research-requirements" aria-label="Prérequis">
             <li data-met={institute >= offer.instituteLevel}>{laboratoryName} niv. {offer.instituteLevel}</li>
-            {required.map(([id, level]) => <li key={id} data-met={(levels[id] ?? 0) >= level}>
-              <button className="quiet" onClick={() => select(id)}>{byId.get(id)?.name} niv. {level}</button>
-            </li>)}
+            {required.map(([id, level]) => {
+              const acquired = (levels[id] ?? 0) >= level;
+              const planned = !acquired && (planned_levels[id] ?? 0) >= level;
+              return <li key={id} data-met={acquired ? "true" : planned ? "planned" : "false"}>
+                <button className="quiet" onClick={() => select(id)}>{byId.get(id)?.name} niv. {level}</button>
+                {planned && <span> · Programmé</span>}
+              </li>;
+            })}
           </ul>
           {unlocks.length > 0 && <p className="building-note">{unlocks.map((item, index) => <span key={item.id}>
             {index ? " · " : ""}Niv. {item.requires[offer.id]} requis pour <button className="research-link" onClick={() => select(item.id)}>
@@ -276,7 +301,7 @@ function ResearchView({snapshot, colony, art, sampled, send, busy}: {
           {offer.outlook && <p className="building-note">Débouché prévu · {offer.outlook}</p>}
           {!atMax && <>
             <div className="card-metrics">
-              <time aria-label="Durée estimée">{duration(offer.duration_ms)}</time>
+              <span>Niv. {offer.level}</span><time aria-label="Durée estimée">{duration(offer.duration_ms)}</time>
               <span className="building-note">Coût ×{offer.costMultiplier.replace(".", ",")} par niveau
                 {offer.lab_level > institute && ` · Niveaux cumulés des laboratoires ${offer.lab_level}`}</span>
             </div>
@@ -285,30 +310,44 @@ function ResearchView({snapshot, colony, art, sampled, send, busy}: {
           </>}
           <div className="card-actions">
             {!atMax && <button disabled={busy || Boolean(offer.reason)}
-              onClick={() => send("research", {colony: colony.id, technology: offer.id, level: offer.level})}>
-              Rechercher le niveau {offer.level}</button>}
-            {offer.reason && <span className="building-note">{offer.reason}</span>}
+              onClick={() => add(offer)}>
+              {enqueue(offer) ? `Ajouter le niveau ${offer.level} à la file` : `Rechercher le niveau ${offer.level}`}</button>}
+            {detailHint && <span className="building-note">{detailHint}</span>}
           </div>
         </div>
       </div>
     </section>
-    <ResearchProgress snapshot={snapshot} now={now} busy={busy} cancel={active ? () =>
-      send("cancelResearch", {colony: active.colony_id, event: active.id}) : undefined} />
+    <ResearchQueue snapshot={snapshot} colony={colony} now={now} send={send} busy={busy} />
     <div className="building-groups research-groups">
       {(Object.entries(researchGroups) as [ResearchOffer["group"], string][]).map(([group, label]) =>
         <section key={group} className="panel building-section" aria-label={label}><h2>{label}</h2>
-          <div className="building-tiles">{colony.research_offers.filter(item => item.group === group).map(item =>
-            <button type="button" className="building-tile" key={item.id} aria-pressed={item.id === selected}
+          <div className="building-tiles">{colony.research_offers.filter(item => item.group === group).map(item => {
+            const hint = item.reason ?? researchFunding(item, colony);
+            const running = active?.technology === item.id ? active : null;
+            const remaining = running ? Math.max(0, running.due_ms - now) : 0;
+            const quickLabel = `${enqueue(item) ? "Mise en file rapide" : "Recherche rapide"} · ${item.name} vers le niveau ${item.level}`;
+            return <div className="building-tile-wrap" key={item.id}><button type="button" className="building-tile" aria-pressed={item.id === selected}
               onClick={() => {
                 select(item.id);
                 if ((detail.current?.getBoundingClientRect().bottom ?? 0) <= 0) detail.current?.scrollIntoView();
               }} aria-label={item.name} aria-controls="research-detail"
-              data-unavailable={item.reason ? "" : undefined}
-              title={item.reason ?? undefined} aria-description={[item.role, item.reason].filter(Boolean).join(" · ")}>
+              data-unavailable={hint ? "" : undefined}
+              title={hint ?? undefined} aria-description={[item.role, hint].filter(Boolean).join(" · ")}>
               <Picture art={art} id={item.id} />
               <TileLabel name={item.name} role={item.role} />
               <span className="tile-level">{levels[item.id] ?? 0}</span>
-            </button>)}</div>
+            </button>
+            {running && <div className="tile-construction">
+              <span className="tile-target">↑ {running.level}</span>
+              <time className="countdown">{remaining <= 59_000 ? `${Math.ceil(remaining / 1000)} s` : duration(remaining)}</time>
+              <progress max={running.due_ms - running.start_ms}
+                value={Math.max(0, Math.min(now, running.due_ms) - running.start_ms)} aria-label="Progression de la recherche" />
+            </div>}
+            <button type="button" className="tile-build" disabled={busy || Boolean(item.reason)} aria-label={quickLabel}
+              aria-description={hint ?? undefined} title={[quickLabel, hint].filter(Boolean).join(" · ")} onClick={() => add(item)}>
+              {enqueue(item) ? "+" : "↑"}
+            </button></div>;
+          })}</div>
         </section>)}
     </div>
     {history.length > 0 && <section className="panel"><h2>Historique des recherches</h2>
@@ -600,7 +639,7 @@ function ShipyardView({snapshot, colony, art, sampled, send, busy}: FleetViewPro
       <div className="building-portrait"><Picture art={art} id={ship.id} type="optimized" /></div>
       <div className="inset">
         <h2>{ship.name}</h2><p>{ship.description}</p>
-        <p>Soute {qty(ship.cargo.toString())} · Vitesse {ship.speed} · Carburant {ship.fuel}</p>
+        <p>Soute <Amount value={String(ship.cargo)} /> · Vitesse {ship.speed} · Carburant {ship.fuel}</p>
         <p>Chantier spatial niv. {ship.yard}{Object.entries(ship.requires).map(([id, level]) =>
           ` · ${colony.research_offers.find(item => item.id === id)?.name} niv. ${level}`)}</p>
         <form className="fleet-fields" onSubmit={event => {
@@ -703,7 +742,7 @@ function FleetView({snapshot, colony, sampled, send, busy, initialTarget}: Fleet
           {colony.ship_offers.map(ship => {
             const count = BigInt(colony.ships[ship.id] ?? "0");
             const max = count > BigInt(fleetV1.batchLimit) ? fleetV1.batchLimit : Number(count);
-            return <label key={ship.id}>{ship.name}<small>{qty(count)} à quai</small>
+            return <label key={ship.id}>{ship.name}<small><Amount value={count} /> à quai</small>
               <input aria-label={ship.name} type="number" min={0} max={max} disabled={!max || busy} value={ships[ship.id] ?? 0}
                 onChange={event => setShips({...ships, [ship.id]: Number(event.target.value)})} /></label>;
           })}
@@ -720,8 +759,8 @@ function FleetView({snapshot, colony, sampled, send, busy, initialTarget}: Fleet
         {metrics && <dl className="telemetry fleet-metrics">
           <div><dt>Distance</dt><dd>{qty(String(metrics.distance))}</dd></div>
           <div><dt>Trajet aller</dt><dd>{metrics.leg <= BigInt(MAX_MS) ? duration(Number(metrics.leg)) : "Hors plage"}</dd></div>
-          <div><dt>Fret / soute</dt><dd>{qty(freight)} / {qty(metrics.capacity)}</dd></div>
-          <div><dt>Volatils à réserver</dt><dd>{qty(fuel)}</dd></div>
+          <div><dt>Fret / soute</dt><dd><Amount value={freight} /> / <Amount value={metrics.capacity} /></dd></div>
+          <div><dt>Volatils à réserver</dt><dd><Amount value={fuel} /></dd></div>
         </dl>}
         {blocked && <small className="muted">{blocked}</small>}
         <button disabled={busy || Boolean(blocked)}>Lancer la flotte</button>

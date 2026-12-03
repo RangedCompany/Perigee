@@ -159,7 +159,7 @@ test("détail des réserves au survol et démolition depuis la fiche", async ({p
   await alloy.hover();
   const detail = page.getByRole("tooltip");
   await expect(detail).toContainText("Production / h");
-  await expect(detail).toContainText("0,5");
+  await expect(detail.getByText("Production / min", {exact: true}).locator("..").locator("dd")).toHaveText("1");
   await expect(detail).toContainText("Capacité maximale");
   await expect(detail).toContainText("Plein dans");
   const vaults = page.getByRole("region", {name: "Stockage"});
@@ -357,18 +357,54 @@ test("hachure un chantier sans réserves et le démarre après mise en file", as
 test("abrège les stocks et conserve leur valeur exacte au survol", async ({page, request}) => {
   const {id} = await (await request.post("/api/universes", {
     data: {name: "Grands montants", seed: "stocks", mode: "custom",
-      settings: {economy_speed: 1000, global_speed: 1000, storage: 1000}},
+      settings: {economy_speed: 1000, storage: 1000}},
   })).json();
   await request.post(`/api/universes/${id}/clock`, {data: {paused: true, rate: 1}});
-  const snapshot = await (await request.post(`/api/universes/${id}/advance`, {data: {seconds: 250}})).json();
+  const snapshot = await (await request.post(`/api/universes/${id}/advance`, {data: {seconds: 125940}})).json();
   const exact = new Intl.NumberFormat("fr-FR").format(BigInt(snapshot.colonies[0].stocks[0]));
   await page.goto("/#industry");
   await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
   const reserve = page.locator('[aria-describedby="reserve-alloy"]');
-  await expect(reserve.getByText("2M", {exact: true})).toBeVisible();
+  await expect(reserve.getByText("1.05M", {exact: true})).toBeVisible();
   await expect(reserve.getByTitle(exact, {exact: true})).toBeVisible();
   await reserve.hover();
   await expect(page.getByRole("tooltip")).toContainText(exact);
+});
+
+test("programme une recherche dont deux niveaux préalables sont déjà dans la file", async ({page, request}, testInfo) => {
+  const {id} = await (await request.post("/api/universes", {
+    data: {name: "File de recherche", seed: "pre-requis", mode: "custom", settings: {economy_speed: 100, research_speed: 100}},
+  })).json();
+  const path = `/api/universes/${id}`;
+  const {colonies: [colony]}: Snapshot = await (await request.get(path)).json();
+  const post = async (action: string, data: Record<string, unknown>) => {
+    const response = await request.post(`${path}/${action}`, {data});
+    expect(response.ok(), await response.text()).toBeTruthy();
+  };
+  await post("clock", {paused: true, rate: 1});
+  await post("build", {colony: colony.id, building: "array", level: 1});
+  await post("build", {colony: colony.id, building: "cryopump", level: 1});
+  await post("advance", {seconds: 7200});
+  for (let level = 1; level <= 3; level++) await post("build", {colony: colony.id, building: "institute", level});
+  await post("advance", {seconds: 10});
+  await page.addInitScript(world => localStorage.setItem("perigee-universe", String(world)), id);
+  await page.goto("/#research");
+  await page.getByRole("button", {name: "Démolition ionique", exact: true}).click();
+  await expect(page.getByRole("button", {name: "Rechercher le niveau 1"})).toBeDisabled();
+  await page.getByRole("button", {name: "Recherche rapide · Optique laser vers le niveau 1"}).click();
+  await page.getByRole("button", {name: "Mise en file rapide · Optique laser vers le niveau 2"}).click();
+  await expect(page.getByRole("list", {name: "Prérequis"})).toContainText("Programmé");
+  await page.getByRole("button", {name: "Ajouter le niveau 1 à la file"}).click();
+  const queue = page.getByRole("list", {name: "Recherches programmées"});
+  await expect(queue.getByRole("listitem")).toHaveCount(3);
+  await expect(queue.getByRole("listitem").nth(2)).toContainText("Démolition ionique");
+  await page.getByRole("link", {name: "Vue orbitale"}).click();
+  await expect(queue.getByRole("listitem")).toHaveCount(3);
+  await page.getByRole("link", {name: "Recherche", exact: true}).click();
+  await page.screenshot({path: testInfo.outputPath("file-de-recherche.png"), fullPage: true});
+  await post("advance", {seconds: 35});
+  await expect(page.getByText("Démolition ionique · niv. 1 · Terminée")).toBeVisible();
+  await expect(page.getByRole("heading", {name: "File de recherche 0 / 10"})).toBeVisible();
 });
 
 test("construit le laboratoire puis annule et termine une recherche illustrée", async ({page, request}, testInfo) => {
