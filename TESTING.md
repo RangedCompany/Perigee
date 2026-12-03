@@ -25,4 +25,6 @@ Les tests de fusion vérifient l’épuisement exact du carburant, la puissance 
 
 Playwright vérifie aussi le chargement du panorama, la sélection d’une vignette, l’illustration agrandie, la fermeture avec retour du focus et la hauteur de la page Ressources à 1280 × 720 avec les dix chantiers affichés. Les tests de stockage couvrent tous les niveaux, les coefficients personnalisés et la capacité d’un bastion encore en file.
 
+Playwright contrôle la construction rapide, la mise en file, les bastions sous les mines et la progression visible après une avance de l’horloge puis un rechargement. Une démolition affiche sa propre progression jusqu’à l’achèvement.
+
 La validation initiale sous Windows a aussi vérifié l’ouverture depuis `START.bat`, la copie SQLite pendant une partie, l’arrêt, la restauration dans une base de test et la reprise d’un chantier avec ses coûts et réserves.

@@ -137,20 +137,22 @@ function Cost({values, label}: {values: string[]; label: string}) {
       <span className="sr-only">{resourceNames[resource]} </span><strong><Amount value={values[index]} /></strong></li>)}</ul>;
 }
 
-function Queue({world, colony, send, sampled, showResourceLink = false}: {
-  world: World; colony: Colony; send: Send; sampled: number; showResourceLink?: boolean;
-}) {
+function useSimulatedTime(world: World, sampled: number, running: boolean) {
   const [now, setNow] = useState(() => performance.now());
-  const event = colony.construction;
-  const count = colony.queued.length + Number(Boolean(event));
-  const hasCountdown = Boolean(event || colony.queued.some(job => job.start_ms !== null));
   useEffect(() => {
-    if (!hasCountdown || world.paused) return;
+    if (!running || world.paused) return;
     const timer = window.setInterval(() => setNow(performance.now()), 200);
     return () => window.clearInterval(timer);
-  }, [hasCountdown, world.paused]);
-  const elapsed = world.paused ? 0 : Math.max(0, now - sampled) * world.rate;
-  const remaining = (date: number) => duration(date - world.simulated_ms - elapsed);
+  }, [running, world.paused]);
+  return world.simulated_ms + (world.paused ? 0 : Math.max(0, now - sampled) * world.rate);
+}
+
+function Queue({colony, send, now, showResourceLink = false}: {
+  colony: Colony; send: Send; now: number; showResourceLink?: boolean;
+}) {
+  const event = colony.construction;
+  const count = colony.queued.length + Number(Boolean(event));
+  const remaining = (date: number) => duration(date - now);
   const name = (id: string) => colony.buildings.find(item => item.id === id)?.name ?? id;
   return <section className="panel construction-queue"><h2>File de construction <span>{count} / {CONSTRUCTION_LIMIT}</span></h2>
     {count === 0 ? <div className="queue-body idle"><span>File vide</span>
@@ -182,6 +184,7 @@ function Overview({snapshot, colony, art, sampled, send}: {
   snapshot: Snapshot; colony: Colony; art: Asset[]; sampled: number; send: Send;
 }) {
   const fields = Object.values(colony.levels).reduce((total, level) => total + level, 0);
+  const now = useSimulatedTime(snapshot.universe, sampled, Boolean(colony.construction || colony.queued.some(job => job.start_ms !== null)));
   return <>
     <section className="hero"><div className="planet" aria-hidden="true"><Picture art={art} id="aster" type="optimized" /></div>
       <div className="hero-copy"><p className="eyebrow">Vue orbitale · {snapshot.universe.name}</p>
@@ -201,7 +204,7 @@ function Overview({snapshot, colony, art, sampled, send}: {
       {snapshot.universe.rule_version === 1 && <p className="detail">Règles v1 · l’économie accélère uniquement la production.</p>}
       <p className="detail">Les coefficients de recherche, de flotte et de carburant sont enregistrés pour les systèmes à venir.</p>
     </section>
-    <Queue world={snapshot.universe} colony={colony} sampled={sampled} send={send} showResourceLink />
+    <Queue colony={colony} now={now} send={send} showResourceLink />
   </>;
 }
 
@@ -218,12 +221,27 @@ function ProductionControl({colony, building, saved, send}: {colony: number; bui
   </form>;
 }
 
-function BuildingActions({colony, building, send}: {colony: Colony; building: Offer; send: Send}) {
+function BuildButton({colony, building, send, busy, quick = false}: {
+  colony: Colony; building: Offer; send: Send; busy: boolean; quick?: boolean;
+}) {
+  if (building.legacy) return null;
+  const enqueue = Boolean(colony.construction || colony.queued.length || building.funding_warning);
+  const action = enqueue ? "Ajouter à la file" : "Construire";
+  const label = `${action} ${building.name} niveau ${building.next_level}`;
+  const hint = building.reason ?? (building.funding_warning ? "Démarrage à vérifier" : undefined);
+  const quickLabel = `${enqueue ? "Mise en file rapide" : "Construction rapide"} de ${building.name} vers le niveau ${building.next_level}`;
+  return <button type="button" className={quick ? "tile-build" : undefined} disabled={busy || Boolean(building.reason)}
+    aria-label={quick ? quickLabel : label} title={quick ? [label, hint].filter(Boolean).join(" · ") : hint}
+    onClick={() => send("build", {colony: colony.id, building: building.id, level: building.next_level})}>
+    {quick ? (enqueue ? "+" : "↑") : enqueue ? "Ajouter" : "Construire"}
+    {quick && building.funding_warning && <span className="tile-build-warning" aria-hidden="true">!</span>}
+  </button>;
+}
+
+function BuildingActions({colony, building, send, busy}: {colony: Colony; building: Offer; send: Send; busy: boolean}) {
   const demolition = building.demolition;
   const prerequisites = Object.entries(building.requires)
     .map(([id, minimum]) => `${colony.buildings.find(item => item.id === id)?.name} niv. ${minimum}`);
-  const actionLabel = colony.construction || colony.queued.length || building.funding_warning
-    ? "Ajouter à la file" : "Construire";
   return <>
     <dl className="building-duration"><div><dt>Durée · niv. {building.next_level}</dt>
       <dd><time>{duration(building.duration_ms)}</time></dd></div></dl>
@@ -246,10 +264,7 @@ function BuildingActions({colony, building, send}: {colony: Colony; building: Of
         <span className="sr-only">Énergie après travaux </span><strong>{energyShortfall(building.energy_deficit)}</strong>
       </span>}
       {!building.legacy && <div className="build-action" title={building.reason ?? undefined}>
-        <button disabled={Boolean(building.reason)} aria-label={`${actionLabel} ${building.name} niveau ${building.next_level}`}
-          onClick={() => send("build", {colony: colony.id, building: building.id, level: building.next_level})}>
-          {actionLabel === "Construire" ? "Construire" : "Ajouter"}
-        </button>
+        <BuildButton colony={colony} building={building} send={send} busy={busy} />
         {building.funding_warning && <span className="warning-icon queue-warning" role="img"
           title="Le chantier devra attendre les réserves ou la résolution de la file."
           aria-label="Démarrage à vérifier">!</span>}
@@ -272,9 +287,10 @@ function BuildingActions({colony, building, send}: {colony: Colony; building: Of
   </>;
 }
 
-function BuildingGallery({title, colony, art, groups, actions, footer}: {
+function BuildingGallery({title, colony, art, groups, actions, quickAction, now, headerAction, footer, resourcesLayout = false}: {
   title: string; colony: Colony; art: Asset[]; groups: {label: string; items: Offer[]}[];
-  actions: (building: Offer) => ReactNode; footer?: ReactNode;
+  actions: (building: Offer) => ReactNode; quickAction?: (building: Offer) => ReactNode;
+  now: number; headerAction?: ReactNode; footer?: ReactNode; resourcesLayout?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string>();
   const tiles = useRef(new Map<string, HTMLButtonElement>());
@@ -287,14 +303,14 @@ function BuildingGallery({title, colony, art, groups, actions, footer}: {
   useEffect(() => {
     if (selectedId) heading.current?.focus();
   }, [selectedId]);
-  return <div className="building-gallery" onKeyDown={event => {
+  return <div className={`building-gallery${resourcesLayout ? " resource-gallery" : ""}`} onKeyDown={event => {
     if (selected && event.key === "Escape") {
       event.preventDefault();
       close();
     }
   }}>
     <div className="building-stage panel" id="building-stage">
-      <header className="stage-header"><h1>{title}</h1><span>{colony.name}</span></header>
+      <header className="stage-header"><h1>{title}</h1><span>{colony.name}</span>{headerAction}</header>
       {selected ? <article className="building-detail" key={selected.id} aria-labelledby="selected-building">
         <div className="building-portrait"><Picture art={art} id={selected.id} type="optimized" /></div>
         <div className="building-info">
@@ -317,32 +333,46 @@ function BuildingGallery({title, colony, art, groups, actions, footer}: {
         <h2>{label}</h2>
         <div className="building-tiles">{items.map(building => {
           const level = colony.levels[building.id] ?? 0;
-          return <button type="button" key={building.id} className="building-tile"
+          const job = colony.construction?.payload.building === building.id ? colony.construction : null;
+          const remaining = job ? Math.max(0, job.due_ms - now) : 0;
+          return <div className="building-tile-wrap" key={building.id}><button type="button" className="building-tile"
             title={building.name} aria-label={`${building.name} · niveau ${level}`}
             aria-pressed={selected?.id === building.id} aria-controls="building-stage"
             ref={element => {if (element) tiles.current.set(building.id, element); else tiles.current.delete(building.id);}}
             onClick={() => setSelectedId(building.id)}>
             <Picture art={art} id={building.id} />
             <span className="tile-label">{building.name}</span><strong className="tile-level" aria-hidden="true">{level}</strong>
-          </button>;
+          </button>
+            {job && <div className="tile-construction">
+              <span className="tile-target">{job.payload.operation === "demolish" ? "↓" : "↑"} {job.payload.level}</span>
+              <time className="countdown">{remaining <= 59_000 ? `${Math.ceil(remaining / 1000)} s` : duration(remaining)}</time>
+              <progress max={Math.max(1, job.due_ms - job.start_ms)}
+                value={Math.max(0, Math.min(now, job.due_ms) - job.start_ms)}
+                aria-label={`${building.name} · ${job.payload.operation === "demolish" ? "démolition" : "construction"} vers le niveau ${job.payload.level}`} />
+            </div>}
+            {quickAction?.(building)}
+          </div>;
         })}</div>
       </section>)}
     </div>
   </div>;
 }
 
-function ConstructionView({world, colony, art, sampled, send, facilities}: {
-  world: World; colony: Colony; art: Asset[]; sampled: number; send: Send; facilities: boolean;
+function ConstructionView({world, colony, art, sampled, send, facilities, busy}: {
+  world: World; colony: Colony; art: Asset[]; sampled: number; send: Send; facilities: boolean; busy: boolean;
 }) {
+  const now = useSimulatedTime(world, sampled, Boolean(colony.construction || colony.queued.some(job => job.start_ms !== null)));
   const visible = colony.buildings.filter(building => (building.kind === "facility") === facilities
     && (!building.legacy || colony.levels[building.id] || colony.construction?.payload.building === building.id
       || colony.queued.some(job => job.building === building.id)));
   const categories = facilities ? [["facility", "Équipements"]] : [["production", "Mines"], ["storage", "Bastions"], ["energy", "Énergie"]];
   const groups = categories.map(([kind, label]) => ({label, items: visible.filter(building => building.kind === kind)}));
   return <><BuildingGallery title={facilities ? "Installations" : "Ressources"} colony={colony} art={art}
-    groups={groups} actions={building => <BuildingActions colony={colony} building={building} send={send} />}
-    footer={!facilities && <a href="#production">Régler la production ↗</a>} />
-    <Queue world={world} colony={colony} sampled={sampled} send={send} />
+    groups={groups} now={now} resourcesLayout={!facilities}
+    actions={building => <BuildingActions colony={colony} building={building} send={send} busy={busy} />}
+    quickAction={building => <BuildButton colony={colony} building={building} send={send} busy={busy} quick />}
+    headerAction={!facilities && <a href="#production">Régler la production ↗</a>} />
+    <Queue colony={colony} now={now} send={send} />
   </>;
 }
 
@@ -424,10 +454,11 @@ function GalaxyView({world, colony, art, select}: {world: World; colony: Colony;
   </section></>;
 }
 
-function ProductionView({colony, art, send}: {colony: Colony; art: Asset[]; send: Send}) {
+function ProductionView({world, colony, art, send, sampled}: {world: World; colony: Colony; art: Asset[]; send: Send; sampled: number}) {
   const adjustable = colony.buildings.filter(building => building.can_set_output && colony.levels[building.id] > 0);
+  const now = useSimulatedTime(world, sampled, Boolean(colony.construction));
   return <>
-    <BuildingGallery title="Rendements" colony={colony} art={art}
+    <BuildingGallery title="Rendements" colony={colony} art={art} now={now}
       groups={[{label: "Bâtiments réglables", items: adjustable}]}
       actions={building => {
         const saved = colony.percentages[building.id] ?? 100;
@@ -661,9 +692,9 @@ function App() {
           page === "journal" ? <Journal colony={colony} /> :
           page === "admin" ? <Admin snapshot={state} send={send} /> :
           page === "galaxy" ? <GalaxyView key={state.universe.id} world={state.universe} colony={colony} art={art} select={chooseColony} /> :
-          page === "production" ? <ProductionView key={colony.id} colony={colony} art={art} send={send} /> :
+          page === "production" ? <ProductionView key={colony.id} world={state.universe} colony={colony} art={art} send={send} sampled={sampled} /> :
           <ConstructionView key={`${page}/${colony.id}`} world={state.universe} colony={colony} sampled={sampled} art={art} send={send}
-            facilities={page === "facilities"} />}
+            facilities={page === "facilities"} busy={busy} />}
       </main>
     </div>
     {state && colony && page !== "setup" &&

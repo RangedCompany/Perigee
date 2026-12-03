@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { openDatabase } from "../database/index.js";
 import { colonies, constructionQueue, events, universes } from "../database/schema.js";
-import { economy, HOUR, produceStocks } from "../formulas/index.js";
+import { constructionTime, economy, HOUR, produceStocks } from "../formulas/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import { currentRules, registry, settingsFor, type Registry } from "../game-data/index.js";
 import { CONSTRUCTION_LIMIT, GameError, integer, MAX_MS, record, type Action, type BuildingEffect, type Colony, type Offer,
@@ -326,11 +326,19 @@ export class Game {
         can_set_output: Boolean(entry.power || entry.output.some(Boolean))};
     });
     const {universe_id: _, last_ms: _clock, construction_wake_ms: _wake, ...details} = colony;
+    let construction: Colony["construction"] = null;
+    if (pending) {
+      const {building, operation, level} = pending.payload;
+      const entry = rules.buildings.find(item => item.id === building)!;
+      const pricedLevel = level + Number(operation === "demolish");
+      const duration = constructionTime(rules, entry, pricedLevel, colony.levels.fabricator ?? 0, world.settings);
+      construction = {...pending, start_ms: pending.due_ms - Number(duration)};
+    }
     const costs = [pending?.payload.cost, ...queued.map(job => job.cost)];
     const construction_total = rules.resources.map((_, index) =>
       String(costs.reduce((sum, cost) => sum + BigInt(cost?.[index] ?? "0"), 0n)));
     return {...details, hourly: hourly.map(value => String(value.floor())), capacity: capacity.map(String),
-      stocks: colony.stocks.map(value => String(value.floor())), buildings, construction: pending ?? null, history,
+      stocks: colony.stocks.map(value => String(value.floor())), buildings, construction, history,
       queued, construction_total, resource_details,
       power: {generated: String(generated), demand: String(demand), efficiency: Number(efficiency.multiply(new Fraction(100)).floor())}};
   }

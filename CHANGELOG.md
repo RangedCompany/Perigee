@@ -2,6 +2,8 @@
 
 ## Galeries de bâtiments
 
+- La vignette du chantier actif affiche sa progression, le temps restant et le niveau visé. Les raccourcis lancent une construction ou l’ajoutent à la file.
+- Les trois bastions spécialisés sont placés sous les mines correspondantes.
 - Panorama de la colonie et vignettes dans Ressources, Installations et Rendements. La sélection ouvre une fiche agrandie au-dessus de la galerie.
 - Coûts, délais, effets, construction, démolition et réglages accessibles depuis les fiches. Fermeture par le bouton ou avec Échap.
 - Illustrations originales du plateau de la colonie, d’Aster et de l’ancien bastion logistique.

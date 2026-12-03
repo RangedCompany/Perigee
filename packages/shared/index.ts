@@ -69,7 +69,8 @@ export interface Colony {
   stocks: string[]; hourly: string[]; capacity: string[];
   resource_details: {per_hour: string; per_minute: string; full_in_ms: number | null}[];
   power: {generated: string; demand: string; efficiency: number};
-  buildings: Offer[]; construction: Job | null; queued: QueuedJob[]; construction_total: string[]; history: Job[];
+  buildings: Offer[]; construction: (Job & {start_ms: number}) | null;
+  queued: QueuedJob[]; construction_total: string[]; history: Job[];
 }
 export interface Snapshot { universe: World; colonies: Colony[] }
 export interface Asset {
