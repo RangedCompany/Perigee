@@ -31,7 +31,7 @@ Consultation le **2 décembre 2026**. La version **13.2.0-r3** a été annoncée
 
 ## Comparaison des coûts
 
-Relevé de niveau 1 sur les archives françaises et anglaises, sans bonus. Les bâtiments de stockage reprennent les coûts et la croissance ×2 des entrepôts correspondants. Leurs capacités suivent les règles locales. Les coefficients d’évolution des nouveaux univers suivent l’[équilibrage v3](docs/equilibrage-v3.md). [Forum français](https://board.fr.ogame.gameforge.com/index.php?postID=11765361&thread%2F710820-options-formules%2F=) · [Archives anglaises](https://board.en.ogame.gameforge.com/index.php?postID=842136&thread%2F78613-all-buildings-researches-fleets-and-defences%2F=)
+Relevé historique de niveau 1 sur les archives françaises et anglaises, sans bonus. Les valeurs de Périgée dans ce tableau sont celles des règles v3, sauf mention contraire. [Équilibrage v3](docs/equilibrage-v3.md) · [Forum français](https://board.fr.ogame.gameforge.com/index.php?postID=11765361&thread%2F710820-options-formules%2F=) · [Archives anglaises](https://board.en.ogame.gameforge.com/index.php?postID=842136&thread%2F78613-all-buildings-researches-fleets-and-defences%2F=)
 
 | Équivalence de fonction | Périgée, alliage / silice | OGame, métal / cristal | Croissance OGame |
 |---|---:|---:|---:|
@@ -44,3 +44,17 @@ Relevé de niveau 1 sur les archives françaises et anglaises, sans bonus. Les b
 L’archive anglaise donne le coût de démolition en fonction du niveau cible et la réduction par les Ions. Périgée applique le niveau cible aux coefficients locaux. Une validation en jeu sur les serveurs actuels reste utile pour les bonus et cas particuliers. [Formules de démolition](https://board.en.ogame.gameforge.com/index.php?postID=6557706&thread%2F548906-formula-thread-v3%2F=)
 
 Le coût du réacteur de fusion suit la base documentée de 900/360/180 et la croissance ×1,8. La formule de puissance reprend le coefficient de référence sans technologie Énergie, et la consommation reprend la croissance ×1,1 avec arrondi supérieur. Le fonctionnement à stock nul est défini par Périgée. [Prix](https://board.fr.ogame.gameforge.com/index.php?postID=11765361&thread%2F710820-options-formules%2F=) · [Puissance](https://board.en.ogame.gameforge.com/index.php?postID=6557706&thread%2F548906-formula-thread-v3%2F=) · [Consommation](https://board.fr.ogame.gameforge.com/index.php?postID=11765299&thread%2F710820-options-formules%2F=)
+
+## Classeur GestOgame V1.2
+
+Source locale fournie pour les règles v4. Les colonnes métal, cristal et deutérium alimentent respectivement l’alliage, la silice et les volatils.
+
+| Plage du classeur | Usage dans Périgée |
+|---|---|
+| `DB!C39:I54` et `Planification!Y9:AA9` | Coûts, croissance et coefficients de production des 16 bâtiments planétaires, avec arrondi inférieur par ressource |
+| `Economie!C36:C38`, `C45:C94` | Courbe de stockage, bonus de position, climat, énergie et bonus miniers des installations jouables |
+| `Empire!D10:D11` | Parcelles au sol et nombre de parcelles ajoutées par l’extension |
+| `DB!C67:G82` | Coûts et paliers d’énergie des 16 technologies équivalentes |
+| `DB!C96:F100` et `Economie!C94` | Coûts et soutes des deux modèles de transport et de colonisation, coût et énergie du satellite |
+
+Les durées unitaires, les prérequis, les vitesses de navigation, la consommation en vol et les réglages personnalisés suivent les conventions de Périgée. Le moteur conserve ses fractions de production et le minimum de stockage finançant le niveau suivant. Les bâtiments lunaires et les formes de vie relèvent des futurs systèmes de la feuille de route. [Formules de la v4](FORMULAS.md) · [Feuille de route](ROADMAP.md)

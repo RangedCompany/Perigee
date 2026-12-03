@@ -16,7 +16,8 @@ export const solarSatellite = {
   baseCosts: [18, 12, 0], yard: 1, requires: {}, seconds: 45,
 } satisfies Ship;
 
-export function satelliteEnergy(temperature: number) {
+export function satelliteEnergy(temperature: number, gestOgameBalance = false) {
+  if (gestOgameBalance) return Math.max(0, Math.floor((temperature + 140) / 6));
   return 6 + Math.floor((Math.max(-120, Math.min(120, temperature)) + 120) / 20);
 }
 
@@ -36,11 +37,19 @@ const ships: Ship[] = [
 ];
 
 export const fleetV1 = {version: 1, ships, queueLimit: 10, batchLimit: 1000, baseSlots: 2, maxSlots: 10};
+// GestOgame V1.2, DB!C96:F100. Les vitesses et le carburant utilisent les unités de navigation de Périgée.
+export const fleetV2 = {...fleetV1, version: 2, ships: ships.map((ship): Ship => {
+  if (ship.kind === "orbital") return {...ship, baseCosts: [0, 2_000, 500]};
+  if (ship.id === "freighter") return {...ship, baseCosts: [6_000, 6_000, 0], cargo: 25_000};
+  if (ship.id === "settler") return {...ship, baseCosts: [10_000, 20_000, 10_000], cargo: 7_500};
+  return ship;
+})};
 export const missionNames: Record<FleetMission, string> = {
   survey: "Reconnaissance", spy: "Espionnage", transport: "Transport", deploy: "Stationnement", settle: "Colonisation",
 };
 
 export function fleetRegistry(version: number) {
+  if (version === fleetV2.version) return fleetV2;
   if (version !== fleetV1.version) throw new Error(`Version de flotte inconnue ${version}.`);
   return fleetV1;
 }

@@ -49,6 +49,9 @@ export type Building = CostDefinition & LevelCost & {
   capacity: Triple<number>;
   storageResource?: 0 | 1 | 2;
   requires: Record<string, number>;
+  researchRequires?: Record<string, number>;
+  basePowerRequired?: number;
+  orbital?: boolean;
   legacy?: boolean;
 };
 export interface BuildingEffect {
@@ -58,6 +61,8 @@ export interface BuildingEffect {
 }
 export type Offer = Pick<Building, "id" | "name" | "role" | "description" | "kind" | "requires" | "legacy"> & {
   next_level: number; cost: string[]; duration_ms: number | null;
+  research_requirements: {name: string; level: number}[]; power_required: string;
+  extra_fields: number;
   reason: string | null; hourly_after: string[]; can_set_output: boolean;
   effects: BuildingEffect[]; energy_deficit: string | null;
   funding_warning: boolean;
@@ -125,7 +130,7 @@ export interface GalaxySystem {
 }
 export interface Colony {
   id: number; name: string; galaxy: number; system: number; position: number; temperature: number;
-  diameter: number; fields: number; levels: Record<string, number>; percentages: Record<string, number>;
+  diameter: number; fields: number; used_fields: number; levels: Record<string, number>; percentages: Record<string, number>;
   stocks: string[]; hourly: string[]; capacity: string[];
   resource_details: {per_hour: string; per_minute: string; full_in_ms: number | null}[];
   power: {generated: string; demand: string; efficiency: number};

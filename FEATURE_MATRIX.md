@@ -10,7 +10,7 @@
 | Horloge | Pause, reprise, avance, accélération ×1000, rattrapage hors ligne, événements simultanés, rollback, résolution unique | Testée |
 | Parties | Création standard ou personnalisée, graines, coordonnées, tailles, climat, parcelles, sélection et sauvegarde des réglages | Vérifiée |
 | Multiplicateurs | Préréglages Classique ×1 et Hubble FR, économie liée à la production et aux chantiers à partir de la v2, options locales indépendantes | Vérifiée |
-| Coûts | Coefficients v3 par bâtiment, devis et prix payés exacts, registres v1/v2 conservés | Testée |
+| Coûts | Équilibrage GestOgame V1.2 en v4, devis et prix payés exacts, registres v1 à v3 conservés | Testée |
 | Multiplicateurs | Recherche, trois catégories de flotte et carburant, valeurs configurables et sauvegardées | Vérifiée |
 | Paramètres de flotte | Vitesses pacifique et hostile, consommation de carburant | Testée |
 | Paramètres futurs | Application de la vitesse de maintien, formes de vie, nourriture, population, expéditions, événements et bonus | À implémenter |
@@ -27,7 +27,9 @@
 | Bâtiments | Prérequis, parcelles, file de dix, coût total, prévision des réserves et remboursement | Vérifiée |
 | Bâtiments | Trois bâtiments de stockage spécialisés, démolition par niveau dans la file et libération de parcelle | Vérifiée |
 | Bâtiments | Chantier spatial, files indépendantes de construction, recherche et fabrication | Vérifiée |
-| Bâtiments | Installations militaires, extension de surface, structures lunaires | À implémenter |
+| Bâtiments | Microfabrication, extension de surface et seuils de puissance à la construction | Testée |
+| Bâtiments | Construction du terminal de ravitaillement, du silo et du dock orbital | Implémentée |
+| Bâtiments | Effets de ravitaillement, d’interception et de réparation, structures lunaires | À implémenter |
 | Recherche | Laboratoire, registre de 16 technologies, arbre des prérequis, annulation et rattrapage, effets économiques et réseau de laboratoires | Vérifiée |
 | Recherche | File d’univers de dix ordres, prérequis programmés, débit différé, progression et retrait | Vérifiée |
 | Recherche | Propulsion, créneaux de flotte et prérequis de colonisation | Testée |

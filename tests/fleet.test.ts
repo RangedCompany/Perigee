@@ -188,12 +188,12 @@ test("les rivaux se développent et attaquent sans espionnage, puis les pertes o
   const initial = game.database.db.select().from(opponents).where(eq(opponents.universe_id, world)).get()!;
   expect(initial.levels).toEqual({});
   expect(initial.project).toBeNull();
-  fitHome({levels: {shipyard: 1, foundry: 1}, stocks: ["5000", "5000", "5000"]});
+  fitHome({levels: {shipyard: 1, foundry: 1}, stocks: ["5000", "8000", "5000"]});
   const built = game.state(world, "buildShips", {colony: home, command: "panneaux", ship: solarSatellite.id, quantity: 4});
-  expect(built.colonies[0].ship_orders[0].cost).toEqual(["72", "48", "0"]);
+  expect(built.colonies[0].ship_orders[0].cost).toEqual(["0", "8000", "2000"]);
   expect(built.colonies[0].power.generated).toBe("0");
   const powered = advance(1).colonies[0];
-  const unit = satelliteEnergy(powered.temperature);
+  const unit = satelliteEnergy(powered.temperature, true);
   expect(powered.ships[solarSatellite.id]).toBe("4");
   expect(powered.power.generated).toBe(String(unit * 4));
   expect(() => game.state(world, "launchFleet", {colony: home, command: "satellites-en-vol", mission: "survey",

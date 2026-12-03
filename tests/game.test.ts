@@ -14,10 +14,10 @@ const foundry = currentRules.buildings[0];
 
 test("coûts exacts par ressource jusqu’au niveau 100", () => {
   const settings = settingsFor("standard", {});
-  expect(constructionCost(foundry, 1, settings)).toEqual([95n, 30n, 0n]);
-  expect(constructionCost(foundry, 2, settings)).toEqual([142n, 45n, 0n]);
+  expect(constructionCost(foundry, 1, settings)).toEqual([60n, 15n, 0n]);
+  expect(constructionCost(foundry, 2, settings)).toEqual([90n, 22n, 0n]);
   expect(constructionCost(foundry, 100, settings)).toEqual([
-    (95n * 3n ** 99n) / 2n ** 99n, (30n * 3n ** 99n) / 2n ** 99n, 0n,
+    (60n * 3n ** 99n) / 2n ** 99n, (15n * 3n ** 99n) / 2n ** 99n, 0n,
   ]);
 });
 
@@ -26,11 +26,11 @@ test("coefficients et raccourcissement du chantier appliqués une seule fois", (
     global_speed: 10, economy_speed: 2, construction_speed: 4, production_alloy: "1.5", building_cost: "0.5",
     overrides: {foundry: {speed: "2", cost: "2", output: "1.5"}},
   });
-  expect(constructionCost(foundry, 1, settings)).toEqual([95n, 30n, 0n]);
+  expect(constructionCost(foundry, 1, settings)).toEqual([60n, 15n, 0n]);
   expect(constructionTime(currentRules, foundry, 1, 1, settings)).toBe(180n);
   expect(constructionTime(registry(1), foundry, 1, 1, settings)).toBe(360n);
   const {hourly} = economy(currentRules, settings, {position: 1, temperature: -100}, {foundry: 1, array: 1}, {});
-  expect(hourly.map(String)).toEqual(["3060", "300", "0"]);
+  expect(hourly.map(String)).toEqual(["2385", "420", "0"]);
 });
 
 test("déficit énergétique, température, position et rendement réglable", () => {
@@ -74,6 +74,67 @@ describe("simulation et SQLite", () => {
     game.state(world, "build", {colony: id, building, level: 1}).colonies[0];
   const restart = () => {game.close(); game = new Game(path, () => wall);};
 
+  test("l’extension ajoute ses parcelles à l’échéance et le dock reste orbital", () => {
+    const world = create({power_output: 10});
+    const {id} = colony(world);
+    const db = game.database.db;
+    db.update(colonies).set({fields: 14, levels: {fabricator: 10, shipyard: 2, array: 1},
+      stocks: ["2000000", "800000", "400000"]}).where(eq(colonies.id, id)).run();
+    expect(() => build(world, "microfactory")).toThrow("Recherches préalables manquantes");
+    db.update(universes).set({research_levels: {automation: 10, induction: 12}}).where(eq(universes.id, world)).run();
+    db.update(colonies).set({fields: 13}).where(eq(colonies.id, id)).run();
+    expect(build(world, "repair_dock").construction?.payload.cost).toEqual(["200", "0", "50"]);
+    wall += 30_000;
+    const dock = colony(world);
+    expect(dock).toMatchObject({fields: 13, used_fields: 13, levels: {repair_dock: 1}});
+    const foundryTime = dock.buildings.find(item => item.id === "foundry")!.duration_ms!;
+    db.update(colonies).set({fields: 14}).where(eq(colonies.id, id)).run();
+    const workshop = build(world, "microfactory").construction!;
+    wall += workshop.due_ms - 30_000;
+    expect(game.settleDue()).toEqual([world]);
+    const ready = colony(world);
+    expect(ready.buildings.find(item => item.id === "foundry")?.duration_ms).toBe(Math.ceil(foundryTime / 2));
+    expect(ready.ship_offers.find(item => item.id === "scout")?.unit_ms).toBe(22_500);
+    expect(() => build(world, "terrain_expander")).toThrow("court de parcelles");
+
+    db.update(colonies).set({fields: 15}).where(eq(colonies.id, id)).run();
+    expect(() => build(world, "terrain_expander")).toThrow("Puissance nette insuffisante");
+    db.update(colonies).set({fields: 22, levels: {...ready.levels, array: 8}}).where(eq(colonies.id, id)).run();
+    const extension = build(world, "terrain_expander").construction!;
+    const queued = game.state(world, "build", {colony: id, building: "foundry", level: 1}).colonies[0];
+    expect(queued.fields).toBe(22);
+    expect(queued.queued[0].start_ms).toBe(extension.due_ms);
+    game.state(world, "build", {colony: id, building: "foundry", level: 2});
+    restart();
+    wall += extension.due_ms - workshop.due_ms;
+    expect(game.settleDue()).toEqual([world]);
+    const expanded = colony(world);
+    expect(expanded).toMatchObject({fields: 27, used_fields: 22, levels: {terrain_expander: 1}});
+    expect(expanded.construction?.payload.building).toBe("foundry");
+    expect(expanded.buildings.find(item => item.id === "terrain_expander")).toMatchObject({
+      extra_fields: 6, power_required: "2000",
+      demolition: {reason: "La colonie utilise les parcelles de cette extension."},
+    });
+  });
+
+  test("un dock en attente revient en construction quand la puissance redevient suffisante", () => {
+    const world = create();
+    const {id} = colony(world);
+    game.database.db.update(colonies).set({levels: {shipyard: 2, array: 3}, stocks: ["199", "0", "50"]})
+      .where(eq(colonies.id, id)).run();
+    expect(build(world, "repair_dock").queued[0].start_ms).toBe(120_000);
+    const solar = {colony: id, building: "array"};
+    const blocked = game.state(world, "production", {...solar, percent: 0}).colonies[0];
+    expect(blocked.queued[0]).toMatchObject({start_ms: null, warning: "Puissance nette insuffisante."});
+    expect(game.nextWake()).toBeNull();
+    wall += 120_000;
+    restart();
+    expect(colony(world)).toMatchObject({stocks: ["200", "0", "50"], construction: null});
+    const restored = game.state(world, "production", {...solar, percent: 100}).colonies[0];
+    expect(restored).toMatchObject({stocks: ["0", "0", "0"], queued: [],
+      construction: {payload: {building: "repair_dock", cost: ["200", "0", "50"]}}});
+  });
+
   test.each([1, 10, 100, 1000])("échéance stable à ×%i et résolution unique", speed => {
     const world = create({global_speed: speed});
     const due = 36_000 / speed;
@@ -85,7 +146,7 @@ describe("simulation et SQLite", () => {
     expect(game.settleDue()).toEqual([world]);
     const completed = colony(world);
     expect(completed.levels).toEqual({foundry: 1});
-    expect(completed.stocks[0]).toBe("405");
+    expect(completed.stocks[0]).toBe("440");
     expect(completed.hourly[0]).toBe(String(30 * speed));
     expect(completed.history[0].resolved_ms).toBe(due);
     expect(colony(world).history).toHaveLength(1);
@@ -109,25 +170,25 @@ describe("simulation et SQLite", () => {
 
   test("départ classique, avertissement sans blocage et production indépendante par mine", () => {
     const world = create();
-    expect(game.state(world).universe.rule_version).toBe(3);
+    expect(game.state(world).universe.rule_version).toBe(4);
     const initial = colony(world);
     expect(initial).toMatchObject({stocks: ["500", "500", "0"], hourly: ["30", "15", "0"],
       levels: {}, fields: 163, power: {generated: "0", demand: "0"}});
     const foundryOffer = initial.buildings.find(item => item.id === "foundry");
-    expect(foundryOffer).toMatchObject({reason: null, energy_deficit: "9",
-      effects: [{resource: "alloy", kind: "production", amount: "48"}]});
+    expect(foundryOffer).toMatchObject({reason: null, energy_deficit: "11",
+      effects: [{resource: "alloy", kind: "production", amount: "33"}]});
     build(world);
     game.state(world, "advance", {seconds: 36});
     const afterFoundry = colony(world);
-    expect(afterFoundry.power.demand).toBe("9");
+    expect(afterFoundry.power.demand).toBe("11");
     expect(afterFoundry.hourly[0]).toBe("30");
-    expect(afterFoundry.buildings.find(item => item.id === "foundry")?.energy_deficit).toBe("18");
+    expect(afterFoundry.buildings.find(item => item.id === "foundry")?.energy_deficit).toBe("24");
     build(world, "array");
     game.state(world, "advance", {seconds: 31});
-    expect(colony(world).hourly[0]).toBe("78");
+    expect(colony(world).hourly[0]).toBe("63");
     const adjusted = game.state(world, "production", {colony: initial.id, building: "foundry", percent: 50}).colonies[0];
-    expect(adjusted.power.demand).toBe("9/2");
-    expect(adjusted.hourly).toEqual(["54", "15", "0"]);
+    expect(adjusted.power.demand).toBe("11/2");
+    expect(adjusted.hourly).toEqual(["46", "15", "0"]);
     build(world, "cryopump");
     game.state(world, "advance", {seconds: 54});
     expect(BigInt(colony(world).hourly[2])).toBeGreaterThan(0n);
@@ -137,7 +198,7 @@ describe("simulation et SQLite", () => {
   test("une ancienne partie garde sa vitesse de chantier et l’échéance enregistrée", () => {
     const world = create({economy_speed: 10});
     const db = game.database.db;
-    db.update(universes).set({rule_version: 1, settings: settingsFor("custom", {economy_speed: 10})})
+    db.update(universes).set({rule_version: 1, research_version: 1, fleet_version: 1, settings: settingsFor("custom", {economy_speed: 10})})
       .where(eq(universes.id, world)).run();
     expect(build(world).construction?.due_ms).toBe(36_000);
     restart();
@@ -149,7 +210,7 @@ describe("simulation et SQLite", () => {
   test.each([[2, "48"], [3, "45"]])("v%i conserve le devis, le débit et le remboursement après reprise", (version, silica) => {
     const world = create();
     const db = game.database.db;
-    db.update(universes).set({rule_version: version}).where(eq(universes.id, world)).run();
+    db.update(universes).set({rule_version: version, research_version: 1, fleet_version: 1}).where(eq(universes.id, world)).run();
     const initial = colony(world);
     game.state(world, "clock", {paused: true, rate: 1});
     const order = {colony: initial.id, building: "foundry"};
@@ -194,7 +255,7 @@ describe("simulation et SQLite", () => {
     wall += 2000;
     const state = game.state(capped);
     expect(state.universe.simulated_ms).toBe(HOUR + 2000);
-    expect(state.colonies[0].stocks[0]).toBe("435");
+    expect(state.colonies[0].stocks[0]).toBe("470");
     expect(game.state(capped)).toEqual(state);
     expect(game.state(disabled).universe.simulated_ms).toBe(2000);
     expect(colony(disabled).construction).not.toBeNull();
@@ -206,7 +267,7 @@ describe("simulation et SQLite", () => {
     const started = build(world);
     expect(() => build(world)).toThrow("niveau a changé");
     const cancel = {colony: started.id, event: started.construction?.id};
-    expect(started.stocks).toEqual(["405", "470", "0"]);
+    expect(started.stocks).toEqual(["440", "485", "0"]);
     expect(game.state(world, "cancel", cancel).colonies[0].stocks).toEqual(["500", "500", "0"]);
     expect(() => game.state(world, "cancel", cancel)).toThrow();
     expect(colony(world).history).toHaveLength(1);
@@ -262,7 +323,7 @@ describe("simulation et SQLite", () => {
     try { expect(connection.prepare("PRAGMA user_version").get()?.user_version).toBe(schemaVersion); }
     finally { connection.close(); }
     const restored = new Game(archived, () => wall);
-    try {expect(restored.state(world).colonies[0].construction?.payload.cost).toEqual(["95", "30", "0"]);}
+    try {expect(restored.state(world).colonies[0].construction?.payload.cost).toEqual(["60", "15", "0"]);}
     finally {restored.close();}
   });
 
@@ -297,13 +358,14 @@ describe("simulation et SQLite", () => {
     const command = {colony: id, technology: "optics", level: 1};
     expect(() => game.state(world, "research", command)).toThrow(/Laboratoire/);
     expect(game.state(world).research.levels).toEqual({});
+    game.database.db.update(colonies).set({stocks: ["500", "500", "200"]}).where(eq(colonies.id, id)).run();
     const lab = build(world, "institute").construction!;
     wall += lab.due_ms;
     const before = colony(world).stocks;
     const study = game.state(world, "research", command);
-    expect(study.research.active).toMatchObject({technology: "optics", cost: ["260", "170", "0"]});
+    expect(study.research.active).toMatchObject({technology: "optics", cost: ["200", "100", "0"]});
     const active = study.research.active!;
-    expect(active.due_ms - active.start_ms).toBe(215_000);
+    expect(active.due_ms - active.start_ms).toBe(150_000);
     expect(study.colonies[0].stocks).toEqual(before.map((stock, index) => String(BigInt(stock) - BigInt(active.cost[index]))));
     expect(() => game.state(world, "research", command)).toThrow(/niveau a changé/);
     const cancel = {colony: id, event: active.id};
@@ -311,14 +373,14 @@ describe("simulation et SQLite", () => {
     expect(() => game.state(world, "cancelResearch", cancel)).toThrow(/plus disponible/);
     const restarted = game.state(world, "research", command).research.active!;
     expect(restarted.id).not.toBe(active.id);
-    expect(game.nextWake()).toBe(215_000);
-    wall += 215_000;
+    expect(game.nextWake()).toBe(150_000);
+    wall += 150_000;
     restart();
     const finished = game.state(world);
     expect(finished.research.levels).toEqual({optics: 1});
     expect(finished.research.active).toBeNull();
     expect(finished.research.history.map(job => job.status)).toEqual(["completed", "cancelled"]);
-    expect(finished.colonies[0].research_offers.find(item => item.id === "optics")?.cost).toEqual(["481", "314", "0"]);
+    expect(finished.colonies[0].research_offers.find(item => item.id === "optics")?.cost).toEqual(["400", "200", "0"]);
     expect(() => game.state(world, "research", command)).toThrow(/niveau a changé/);
     expect(game.state(world).research.history).toEqual(finished.research.history);
   });
@@ -336,7 +398,7 @@ describe("simulation et SQLite", () => {
     expect(planned.research.levels).toEqual({});
     expect(planned.research.planned_levels).toEqual({optics: 2, ions: 1});
     expect(planned.research.queued.map(({technology, level}) => [technology, level])).toEqual([["optics", 2], ["ions", 1]]);
-    expect(planned.research.total).toEqual(["1181", "1344", "160"]);
+    expect(planned.research.total).toEqual(["1600", "600", "100"]);
     expect(planned.colonies[0].stocks).toEqual(active.colonies[0].stocks);
     const [optics, ions] = planned.research.queued;
     expect(remove(optics.id).research.queued[0]).toMatchObject({technology: "ions", start_ms: null, warning: "Prérequis incomplets."});
@@ -345,25 +407,25 @@ describe("simulation et SQLite", () => {
     add("optics", 2);
     add("ions", 1);
     restart();
-    wall += 3_460;
+    wall += 3_400;
     expect(game.settleDue()).toEqual([world]);
     const after = game.state(world);
     expect(after.research.levels).toEqual({optics: 2, ions: 1});
     expect(after.research.active).toBeNull();
     expect(after.research.queued).toHaveLength(0);
     expect(after.research.history.map(({technology, level, resolved_ms}) => [technology, level, resolved_ms]))
-      .toEqual([["ions", 1, 3460], ["optics", 2, 2000], ["optics", 1, 1000]]);
-    expect(after.colonies[0].stocks).toEqual(["3819", "3656", "4840"]);
+      .toEqual([["ions", 1, 3400], ["optics", 2, 2000], ["optics", 1, 1000]]);
+    expect(after.colonies[0].stocks).toEqual(["3400", "4400", "4900"]);
   });
 
   test("attend le financement de la tête de file, réveille le Worker et ne débite qu’au départ", () => {
     const world = create();
     const id = colony(world).id;
-    game.database.db.update(colonies).set({levels: {institute: 1}, stocks: ["259", "300", "0"]}).where(eq(colonies.id, id)).run();
+    game.database.db.update(colonies).set({levels: {institute: 1}, stocks: ["199", "300", "0"]}).where(eq(colonies.id, id)).run();
     const order = game.state(world, "research", {colony: id, technology: "optics", level: 1});
     expect(order.research.active).toBeNull();
-    expect(order.research.queued[0]).toMatchObject({start_ms: 120_000, cost: ["260", "170", "0"]});
-    expect(order.colonies[0].stocks).toEqual(["259", "300", "0"]);
+    expect(order.research.queued[0]).toMatchObject({start_ms: 120_000, cost: ["200", "100", "0"]});
+    expect(order.colonies[0].stocks).toEqual(["199", "300", "0"]);
     const absent = game.state(world, "cancelQueuedResearch", {colony: id, event: order.research.queued[0].id});
     expect(absent.colonies[0].stocks).toEqual(order.colonies[0].stocks);
     game.state(world, "research", {colony: id, technology: "optics", level: 1});
@@ -374,7 +436,7 @@ describe("simulation et SQLite", () => {
     const started = game.state(world);
     expect(started.research.active?.start_ms).toBe(120_000);
     expect(started.research.queued).toHaveLength(0);
-    expect(started.colonies[0].stocks).toEqual(["0", "130", "0"]);
+    expect(started.colonies[0].stocks).toEqual(["0", "200", "0"]);
     expect(game.settleDue()).toEqual([]);
   });
 
@@ -389,19 +451,19 @@ describe("simulation et SQLite", () => {
     const after = game.state(world, "cancelResearch", {colony: id, event: active.id});
     expect(after.research.active).toMatchObject({level: 1, cost: active.cost});
     expect(after.research.queued.map(job => job.level)).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(after.colonies[0].stocks).toEqual(["499740", "499830", "0"]);
+    expect(after.colonies[0].stocks).toEqual(["499800", "499900", "0"]);
   });
 
   test("deux têtes de file financées au même instant ne débitent pas deux fois les mêmes réserves", () => {
-    const world = create({overrides: {foundry: {cost: "2.74"}}});
+    const world = create({overrides: {foundry: {cost: "3.34"}}});
     const id = colony(world).id;
-    game.database.db.update(colonies).set({levels: {institute: 1}, stocks: ["259", "500", "0"]}).where(eq(colonies.id, id)).run();
+    game.database.db.update(colonies).set({levels: {institute: 1}, stocks: ["199", "500", "0"]}).where(eq(colonies.id, id)).run();
     const study = game.state(world, "research", {colony: id, technology: "optics", level: 1});
     expect(study.research.queued[0].start_ms).toBe(120_000);
     expect(build(world).queued[0].start_ms).toBe(120_000);
     wall += 120_000;
     const after = game.state(world);
-    expect(after.colonies[0].construction?.payload.cost[0]).toBe("260");
+    expect(after.colonies[0].construction?.payload.cost[0]).toBe("200");
     expect(after.research.active).toBeNull();
     expect(after.research.queued[0].start_ms).toBeGreaterThan(120_000);
     expect(after.colonies[0].stocks[0]).toBe("0");
@@ -426,11 +488,11 @@ describe("simulation et SQLite", () => {
     expect(game.settleDue()).toEqual([world]);
     let remote = game.state(world).colonies.find(item => item.id === satellite)!;
     expect(remote.stocks[0]).toBe(String(BigInt(originRate) * BigInt(active.due_ms) / BigInt(HOUR)));
-    expect(remote.resource_details[0].per_hour).toBe("9798/125");
+    expect(remote.resource_details[0].per_hour).toBe("6333/100");
     wall += HOUR;
     remote = game.state(world).colonies.find(item => item.id === satellite)!;
-    expect(remote.stocks[0]).toBe(String((BigInt(originRate) * BigInt(active.due_ms) * 125n + 9798n * BigInt(HOUR))
-      / (125n * BigInt(HOUR))));
+    expect(remote.stocks[0]).toBe(String((BigInt(originRate) * BigInt(active.due_ms) * 100n + 6333n * BigInt(HOUR))
+      / (100n * BigInt(HOUR))));
     expect(game.settleDue()).toEqual([]);
   });
 
@@ -443,18 +505,18 @@ describe("simulation et SQLite", () => {
     expect(() => game.state(world, "research", command)).toThrow(/Prérequis/);
     db.update(universes).set({research_levels: {manifold: 5, induction: 8}}).where(eq(universes.id, world)).run();
     expect(() => game.state(world, "research", command)).toThrow(/Puissance nette/);
-    db.update(colonies).set({levels: {institute: 10, array: 6}}).where(eq(colonies.id, id)).run();
+    db.update(colonies).set({levels: {institute: 10, array: 8}}).where(eq(colonies.id, id)).run();
     const stocks = colony(world).stocks;
     const started = game.state(world, "research", command);
     expect(started.colonies[0].stocks).toEqual(stocks);
     expect(started.research.active?.due_ms).toBe(1000);
     wall += 1000;
     const next = colony(world).research_offers.find(item => item.id === "gravimetry");
-    expect(next).toMatchObject({level: 2, power: "468000", reason: "Puissance nette insuffisante."});
+    expect(next).toMatchObject({level: 2, power: "900000", reason: "Puissance nette insuffisante."});
   });
 
   test("un chantier démarré à l’échéance d’une recherche utilise le prix mis à jour", () => {
-    const world = create({research_speed: 365, construction_speed: 9});
+    const world = create({research_speed: 350, construction_speed: 9});
     const {id} = colony(world);
     const db = game.database.db;
     db.update(universes).set({research_levels: {optics: 2}}).where(eq(universes.id, world)).run();
@@ -464,13 +526,13 @@ describe("simulation et SQLite", () => {
     expect(active.due_ms).toBe(construction.due_ms);
     expect(active.id).toBeLessThan(construction.id);
     const queued = game.state(world, "demolish", {colony: id, building: "foundry", level: 0}).colonies[0].queued[0];
-    expect(queued.cost).toEqual(["63", "20", "0"]);
+    expect(queued.cost).toEqual(["40", "10", "0"]);
     wall += 4000;
     expect(game.settleDue()).toEqual([world]);
     const after = game.state(world);
     expect(after.research.levels.ions).toBe(1);
     expect(after.colonies[0].history[0].resolved_ms).toBe(active.due_ms);
-    expect(after.colonies[0].construction).toMatchObject({start_ms: active.due_ms, payload: {cost: ["61", "19", "0"]}});
+    expect(after.colonies[0].construction).toMatchObject({start_ms: active.due_ms, payload: {cost: ["38", "9", "0"]}});
   });
 
   test("le réveil d’un chantier ne met pas à jour 3 000 colonies sans événement", () => {
@@ -512,21 +574,21 @@ describe("simulation et SQLite", () => {
   test("projection exacte, alerte de pénurie et reprise automatique hors ligne", () => {
     const world = create();
     const id = colony(world).id;
-    for (let level = 1; level <= 4; level++) game.state(world, "build", {colony: id, building: "foundry", level});
+    for (let level = 1; level <= 5; level++) game.state(world, "build", {colony: id, building: "foundry", level});
     const waiting = colony(world);
-    expect(waiting.construction_total).toEqual(["770", "243", "0"]);
-    expect(waiting.queued.map(job => job.start_ms)).toEqual([36_000, 81_000, 32_400_000]);
+    expect(waiting.construction_total).toEqual(["790", "195", "0"]);
+    expect(waiting.queued.map(job => job.start_ms)).toEqual([36_000, 81_000, 137_250, 34_800_000]);
     expect(waiting.queued[0].warning).toBeNull();
-    expect(waiting.queued[2].warning).toMatch(/insuffisantes/);
-    wall += 137_250;
+    expect(waiting.queued[3].warning).toMatch(/insuffisantes/);
+    wall += 207_563;
     expect(game.settleDue()).toEqual([world]);
-    expect(colony(world).levels.foundry).toBe(3);
+    expect(colony(world).levels.foundry).toBe(4);
     expect(colony(world).construction).toBeNull();
-    expect(game.nextWake()).toBe(32_400_000 - 137_250);
-    wall += 32_400_000 - 137_250;
+    expect(game.nextWake()).toBe(34_800_000 - 207_563);
+    wall += 34_800_000 - 207_563;
     restart();
     game.checkpoint();
-    expect(colony(world).construction?.payload).toMatchObject({level: 4, cost: ["320", "101", "0"]});
+    expect(colony(world).construction?.payload).toMatchObject({level: 5, cost: ["303", "75", "0"]});
     expect(colony(world).stocks[0]).toBe("0");
     expect(colony(world).queued).toHaveLength(0);
   });
@@ -565,7 +627,7 @@ describe("simulation et SQLite", () => {
       expect(capacity).toBeGreaterThanOrEqual(constructionCost(vault, level + 1, settings)[0]);
     }
     expect(storageCapacity(currentRules, settingsFor("standard", {}),
-      {alloy_vault: 5, silica_vault: 5, volatile_vault: 5})).toEqual([320000n, 320000n, 320000n]);
+      {alloy_vault: 5, silica_vault: 5, volatile_vault: 5})).toEqual([255000n, 255000n, 255000n]);
   });
 
   test("explication d’un plafond trop bas et prise en compte du bastion déjà planifié", () => {
@@ -589,15 +651,15 @@ describe("simulation et SQLite", () => {
     db.update(colonies).set({stocks: ["500", "500", "1"], levels: {fusion: 1, foundry: 1}})
       .where(eq(colonies.id, id)).run();
     const running = colony(world);
-    expect(running.power.generated).toBe("63/2");
+    expect(running.power.generated).toBe("31");
     expect(running.resource_details[2].per_hour).toBe("-11");
     expect(running.resource_details[2].full_in_ms).toBeNull();
     game.state(world, "advance", {seconds: 3600});
     const exhausted = colony(world);
-    expect(exhausted.stocks).toEqual(["534", "515", "0"]);
+    expect(exhausted.stocks).toEqual(["533", "515", "0"]);
     expect(exhausted.hourly).toEqual(["30", "15", "0"]);
     expect(exhausted.power.generated).toBe("0");
-    expect(db.select().from(colonies).get()?.stocks[0]).toBe("5878/11");
+    expect(db.select().from(colonies).get()?.stocks[0]).toBe("533");
   });
 
   test("fusion à vide alimentée par une mine active et pénurie prévue pour la file", () => {
@@ -605,7 +667,7 @@ describe("simulation et SQLite", () => {
     const site = colony(world);
     const steady = economy(currentRules, settingsFor("standard", {}), {position: 1, temperature: 30},
       {fusion: 1, cryopump: 1}, {cryopump: 25}, false);
-    expect(steady.generated.toString()).toBe("63/4");
+    expect(steady.generated.toString()).toBe("1023/100");
     expect(steady.hourly[2].toString()).toBe("0");
     game.database.db.update(colonies).set({stocks: ["499", "500", "100"], levels: {fusion: 1}})
       .where(eq(colonies.id, site.id)).run();

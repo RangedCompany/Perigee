@@ -20,13 +20,23 @@ Le [registre versionné](packages/game-data/index.ts) définit les règles de P�
 
 La fonderie coûte 95 alliages et 30 silices au niveau 1, puis 142 et 45 au niveau 2 en v3. Les parties v1 et v2 paient 142 et 48 au niveau 2. Sa première construction dure 36 s à ×1, 3,6 s à ×10, 360 ms à ×100 et 36 ms à ×1000 avec les autres coefficients neutres. Les [résultats de l’équilibrage v3](docs/equilibrage-v3.md) récapitulent les coefficients par bâtiment.
 
-La fiche affiche le gain nominal du prochain niveau, à rendement réglé et avec énergie suffisante. Si l’amélioration dégrade le bilan et le laisse en déficit, la fiche affiche le déficit total prévu, arrondi par excès au dixième. L’avertissement n’altère ni le prix ni la disponibilité du chantier.
+### Économie v4
+
+- À partir de la v4, la fonderie coûte 60 alliages et 15 silices au niveau 1, puis 90 et 22 au niveau 2.
+- Les mines, la centrale solaire et la demande énergétique utilisent la croissance `(11/10)^niveau`. La puissance solaire et la demande de chaque mine sont arrondies avant modulation du rendement. L’alliage reçoit des bonus de position de 17/23/35/23/17 % de la position 6 à 10. La silice reçoit 40/30/22,5 % aux positions 1 à 3. Ces bonus portent sur la production de base et minière. Les volatils utilisent le facteur climatique `max(0, 360 − température) / 250`. La simulation intègre les débits de ressources sous forme de fractions exactes.
+- La capacité nominale vaut `5 000 × plancher(2,5 × exp(20 × niveau / 33))`. Les valeurs sont préarrondies pour les niveaux 0 à 100. Le coefficient de stockage et le minimum finançant le niveau suivant s’appliquent comme dans les versions précédentes.
+- Le réacteur produit `plancher(30 × niveau × (1,05 + 0,01 × niveau d’Optimisation de la fusion)^niveau)`, avant modulation. La consommation nominale utilise `10 × niveau × (11/10)^niveau` avec intégration fractionnaire.
+- Les parcelles ajoutées valent `plancher(11 × niveau du Complexe d’extension du terrain / 2)`. Le dock est orbital. L’Atelier de microfabrication divise la durée des constructions et fabrications par `2^niveau`.
+- L’énergie nette minimale au lancement de l’extension et du dock est calculée comme un seuil de niveau, à partir de 1 000 et 50 respectivement. Elle est vérifiée à la réservation et au démarrage sans débit d’énergie.
+- En recherche v2, le Contrôle de la gravité exige `300 000 × 3^(niveau − 1)` d’énergie nette et l’Optimisation minière ajoute par niveau 1 %, 0,66 % et 0,33 % à la production des mines. Le satellite fournit `max(0, plancher((température + 140) / 6))` unités de puissance.
+
+La fiche affiche le gain nominal du prochain niveau, à rendement réglé et avec énergie suffisante. Si l’amélioration dégrade le bilan et le laisse en déficit, la fiche affiche le déficit total prévu, arrondi par excès au dixième. L’avertissement est distinct du seuil d’énergie exigé par certaines installations.
 
 Une démolition vers le niveau `n` reprend la formule de coût au niveau cible, y compris l’exposant −1 pour revenir au niveau 0. Le Démolition ionique réduit le prix de 3 % par niveau avant l’arrondi, jusqu’à 60 %. La durée repose sur le niveau démonté.
 
 Le délai de remplissage est le plafond de `(capacité − stock exact) × 3 600 000 / production horaire` en millisecondes simulées. Il vaut zéro quand la réserve atteint le plafond. Un débit nul donne un délai indéterminé lorsque la réserve manque de ressources. L’interface arrondit les taux à l’unité la plus proche, avec les demi-unités à l’entier de valeur absolue supérieure. Les taux et délais du moteur conservent leurs fractions exactes.
 
-La puissance nominale du réacteur est `30 × niveau × (21/20)^niveau`, modulée par son rendement et les coefficients de production énergétique. Sa consommation horaire est `plafond(10 × niveau × (11/10)^niveau) × rendement × vitesse générale × vitesse économique`. Le moteur soustrait cette consommation à la production de volatils. Si le stock s’épuise, il intègre séparément les périodes avant et après épuisement. À stock nul, il calcule la puissance maximale dont la consommation reste couverte par la production de volatils, en tenant compte de la puissance nécessaire à la station.
+En v1 à v3, la puissance nominale du réacteur est `30 × niveau × (21/20)^niveau`, modulée par son rendement et les coefficients de production énergétique. Sa consommation horaire est `plafond(10 × niveau × (11/10)^niveau) × rendement × vitesse générale × vitesse économique`. Dans toutes les versions, le moteur soustrait cette consommation à la production de volatils et intègre séparément les périodes avant et après épuisement du stock. À stock nul, il calcule la puissance maximale dont la consommation reste couverte par la production de volatils, en tenant compte de la puissance nécessaire à la station.
 
 ## Recherche v1
 
@@ -34,7 +44,7 @@ Chaque ressource coûte `plancher(coût de base × multiplicateur^(niveau − 1)
 
 La prévision déroule les recherches dans l’ordre et applique leurs effets à leurs dates estimées. Elle utilise les bâtiments et les réglages actuels. Le lancement réel recalcule le devis et le délai avec les niveaux, les laboratoires et les réserves alors disponibles.
 
-La Contrôle de la gravité a un coût de zéro en ressources. Elle demande une puissance nette de `plancher(180 000 × 2,6^(niveau − 1))` à l’instant du lancement.
+Le Contrôle de la gravité a un coût de zéro en ressources. Il demande une puissance nette de `plancher(180 000 × 2,6^(niveau − 1))` à l’instant du lancement.
 
 ## Flotte v1
 

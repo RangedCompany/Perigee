@@ -61,7 +61,7 @@ export function shipyardView(db: Database, world: World, rules: Registry, site: 
   const yard = site.levels.shipyard ?? 0;
   const settings = world.settings;
   const ship_offers = ships.map((ship): ShipOffer => {
-    const time = fabricationTime(rules, settings, ship.seconds, yard);
+    const time = fabricationTime(rules, settings, ship.seconds, yard, site.levels.microfactory);
     const cost = ship.baseCosts.map(String);
     const start = ship_orders.at(-1)?.due_ms ?? world.simulated_ms;
     let reason: string | null = null;
@@ -71,7 +71,7 @@ export function shipyardView(db: Database, world: World, rules: Registry, site: 
     } else if (ship_orders.length >= queueLimit) reason = "La file de fabrication est pleine.";
     else if (cost.some((value, index) => site.stocks[index].lessThan(Fraction.parse(value)))) reason = "Réserves insuffisantes.";
     else if (time > BigInt(MAX_MS - start)) reason = "L’échéance dépasse la plage de l’horloge.";
-    const unit_power = ship.kind === "orbital" ? String(new Fraction(satelliteEnergy(site.temperature))
+    const unit_power = ship.kind === "orbital" ? String(new Fraction(satelliteEnergy(site.temperature, rules.version >= 4))
       .multiply(Fraction.parse(settings.power_output))) : null;
     return {...ship, unit_ms: time <= BigInt(MAX_MS) ? Number(time) : null, unit_power, cost, reason};
   });

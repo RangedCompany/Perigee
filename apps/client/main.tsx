@@ -211,7 +211,6 @@ function Queue({colony, send, now, showResourceLink = false}: {
 function Overview({snapshot, colony, art, sampled, send}: {
   snapshot: Snapshot; colony: Colony; art: Asset[]; sampled: number; send: Send;
 }) {
-  const fields = Object.values(colony.levels).reduce((total, level) => total + level, 0);
   const now = useSimulatedTime(snapshot.universe, sampled,
     Boolean(snapshot.research.active || snapshot.research.queued.length || colony.construction || colony.queued.some(job => job.start_ms !== null)));
   return <>
@@ -220,7 +219,7 @@ function Overview({snapshot, colony, art, sampled, send}: {
         <h1>{colony.name}</h1><p className="coordinates">[{coords(colony)}]</p>
         <dl className="telemetry"><div><dt>Température</dt><dd>{colony.temperature} °C</dd></div>
           <div><dt>Diamètre</dt><dd>{number.format(colony.diameter)} km</dd></div>
-          <div><dt>Parcelles</dt><dd>{fields} / {colony.fields}</dd></div></dl></div></section>
+          <div><dt>Parcelles</dt><dd>{colony.used_fields} / {colony.fields}</dd></div></dl></div></section>
     <section className="panel"><h2>Production et stockage</h2>
       <table><thead><tr><th>Ressource</th><th>Réserve</th><th>Capacité</th><th>Production / h</th></tr></thead>
         <tbody>{resources.map((resource, index) => <tr key={resource}><th scope="row">
@@ -419,8 +418,11 @@ function BuildButton({colony, building, send, busy, quick = false}: {
 
 function BuildingActions({colony, building, send, busy}: {colony: Colony; building: Offer; send: Send; busy: boolean}) {
   const demolition = building.demolition;
-  const prerequisites = Object.entries(building.requires)
-    .map(([id, minimum]) => `${colony.buildings.find(item => item.id === id)?.name} niv. ${minimum}`);
+  const prerequisites = [
+    ...Object.entries(building.requires).map(([id, minimum]) =>
+      `${colony.buildings.find(item => item.id === id)?.name} niv. ${minimum}`),
+    ...building.research_requirements.map(({name, level}) => `${name} niv. ${level}`),
+  ];
   return <>
     <dl className="building-duration"><div><dt>Durée · niv. {building.next_level}</dt>
       <dd><time>{duration(building.duration_ms)}</time></dd></div></dl>
@@ -436,6 +438,9 @@ function BuildingActions({colony, building, send, busy}: {colony: Colony; buildi
             {(kind === "production" || kind === "consumption") && <small>/h</small>}</li>;
         })}
       </ul>}
+      {building.extra_fields > 0 && <p className="building-note">+{building.extra_fields} parcelles au prochain niveau</p>}
+      {building.power_required !== "0" &&
+        <p className="building-note"><Amount value={building.power_required} /> d’énergie nette requise</p>}
     </div>
     <div className="card-actions">
       {building.energy_deficit && <span className="power-hint" title="Énergie après travaux">

@@ -56,12 +56,52 @@ export const researchV1 = {
       basePower: id === "gravimetry" ? 180000 : 0})),
   fusionBonus: 6,
   miningBonuses: [8, 5, 4],
+  miningBonusScale: 1000,
   demolitionDiscount: {percentPerLevel: 3, maxPercent: 60},
   durationDivisor: 900,
   minimumDurationMs: 1000n,
 };
 
+// GestOgame V1.2, DB!C67:G82.
+const costsV2: Partial<Record<string, Technology["baseCosts"]>> = {
+  induction: [0, 800, 400],
+  optics: [200, 100, 0],
+  ions: [1_000, 300, 100],
+  manifold: [0, 4_000, 2_000],
+  catalysis: [2_000, 4_000, 1_000],
+  survey: [200, 1_000, 200],
+  automation: [0, 400, 600],
+  cartography: [4_000, 8_000, 4_000],
+  relay: [240_000, 400_000, 160_000],
+  gravimetry: [0, 0, 0],
+  combustion: [400, 0, 600],
+  impulse: [2_000, 4_000, 600],
+  warp: [10_000, 20_000, 6_000],
+  targeting: [800, 200, 0],
+  shielding: [200, 600, 0],
+  armor: [1_000, 0, 0],
+};
+const descriptionsV2: Partial<Record<string, string>> = {
+  induction: "Ajoute 0,01 par niveau à la base de l’exponentielle qui détermine la puissance des réacteurs de fusion.",
+  catalysis: "Augmente la production des mines de 1 % en alliage, 0,66 % en silice et 0,33 % en volatils par niveau.",
+  gravimetry: "Exige une puissance nette de 300 000 au premier niveau, multipliée par trois à chaque niveau.",
+};
+
+export const researchV2 = {
+  ...researchV1,
+  version: 2,
+  miningBonuses: [100, 66, 33],
+  miningBonusScale: 10_000,
+  technologies: researchV1.technologies.map((technology): Technology => ({
+    ...technology, baseCosts: costsV2[technology.id] ?? technology.baseCosts,
+    costMultiplier: technology.id === "cartography" ? "1.75" : technology.id === "gravimetry" ? "3" : "2",
+    basePower: technology.id === "gravimetry" ? 300_000 : 0,
+    description: descriptionsV2[technology.id] ?? technology.description,
+  })),
+};
+
 export function researchRegistry(version: number) {
+  if (version === researchV2.version) return researchV2;
   if (version !== researchV1.version) throw new Error(`Version de recherche inconnue ${version}.`);
   return researchV1;
 }

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { calculateCost, cumulativeLevelCost } from "../packages/formulas/cost.js";
 import { Fraction } from "../packages/formulas/fraction.js";
 import { constructionCost } from "../packages/formulas/index.js";
-import { currentRules, registry, settingsFor } from "../packages/game-data/index.js";
+import { registry, settingsFor } from "../packages/game-data/index.js";
 
 const advanced = {
   baseCosts: [11, 0, 7], costFormula: "level_scaled_exponential", roundingMode: "floor",
@@ -30,13 +30,14 @@ test("l’achat de plusieurs niveaux additionne les coûts arrondis par niveau",
 
 test("la v3 reprend tous les bâtiments et coûts de départ de la v2", () => {
   const previous = registry(2);
+  const rules = registry(3);
   const settings = settingsFor("standard", {});
-  expect(currentRules.version).toBe(3);
-  expect(currentRules.buildings.map(entry => entry.id)).toEqual(previous.buildings.map(entry => entry.id));
-  for (const [index, entry] of currentRules.buildings.entries()) {
+  expect(rules.version).toBe(3);
+  expect(rules.buildings.map(entry => entry.id)).toEqual(previous.buildings.map(entry => entry.id));
+  for (const [index, entry] of rules.buildings.entries()) {
     expect(constructionCost(entry, 1, settings)).toEqual(constructionCost(previous.buildings[index], 1, settings));
   }
-  const prices = Object.fromEntries(currentRules.buildings.map(entry => [entry.id, constructionCost(entry, 2, settings)]));
+  const prices = Object.fromEntries(rules.buildings.map(entry => [entry.id, constructionCost(entry, 2, settings)]));
   expect(prices).toMatchObject({
     foundry: [142n, 45n, 0n], crystal_garden: [112n, 88n, 0n], cryopump: [165n, 82n, 0n],
     array: [120n, 60n, 0n], fusion: [1620n, 648n, 324n], fabricator: [324n, 180n, 63n],
@@ -46,7 +47,7 @@ test("la v3 reprend tous les bâtiments et coûts de départ de la v2", () => {
 
 test("le guidage ionique réduit le coût avant l’arrondi, jusqu’au plafond", () => {
   const settings = settingsFor("standard", {});
-  const foundry = currentRules.buildings.find(item => item.id === "foundry")!;
+  const foundry = registry(3).buildings.find(item => item.id === "foundry")!;
   expect(constructionCost(foundry, 0, settings, "demolish", {version: 1, levels: {ions: 1}})).toEqual([61n, 19n, 0n]);
   expect(constructionCost(foundry, 0, settings, "demolish", {version: 1, levels: {ions: 40}})).toEqual([25n, 8n, 0n]);
   expect(constructionCost(foundry, 1, settings, "build", {version: 1, levels: {ions: 40}})).toEqual([95n, 30n, 0n]);

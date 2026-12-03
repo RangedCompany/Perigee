@@ -26,6 +26,8 @@ Les montants entiers sont des `BigInt`. L’intégration économique utilise des
 
 Le calculateur de coûts utilise les définitions du registre avant l’arrondi par ressource. Le devis, le financement, la capacité minimale de stockage et le débit d’un chantier utilisent la même formule. La version de règles enregistrée à la création de l’univers fixe ses coefficients pour les relectures et les ordres en attente.
 
+Les nouveaux univers v4 enregistrent les versions 2 de recherche et de flotte dans les champs existants. La capacité de parcelles et le nombre de parcelles utilisées sont calculés à partir de la capacité de base et des niveaux construits. La file projette ce calcul avec ses niveaux futurs. Le moteur revérifie les seuils d’énergie avant le débit.
+
 ## Simulation
 
 - L’horloge monotone du processus avance à partir d’une ancre murale. Après redémarrage, la dernière date enregistrée permet le rattrapage.

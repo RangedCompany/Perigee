@@ -5,10 +5,11 @@ import { colonies, constructionQueue, events, opponents, universes } from "../da
 import { constructionTime, economy, HOUR, produceStocks, type EconomySite } from "../formulas/index.js";
 import { Fraction } from "../formulas/fraction.js";
 import { currentRules, registry, settingsFor, type Registry } from "../game-data/index.js";
-import { researchV1 } from "../game-data/research.js";
+import { researchV2, researchRegistry } from "../game-data/research.js";
+import { fleetV2 } from "../game-data/fleet.js";
 import { CONSTRUCTION_LIMIT, GameError, integer, MAX_MS, record, type Action, type BuildingEffect, type Colony, type Job, type Offer,
   type Snapshot } from "../shared/index.js";
-import { funding, projectJob, quote, type Cursor } from "./construction.js";
+import { enoughConstructionPower, extraFields, funding, projectJob, quote, usedFields, type Cursor } from "./construction.js";
 import { activeResearch, queuedResearch, researchAction, researchHistory, researchPlan, updateResearchWake } from "./research.js";
 import { fleetAction, fleetView, resolveFleetEvent, shipyardView } from "./fleet.js";
 import { advanceOpponent, createOpponents } from "./opponents.js";
@@ -84,7 +85,7 @@ export class Game {
     const db = this.database.db;
     return db.transaction(() => {
       const inserted = db.insert(universes).values({name, seed, mode, settings, rule_version: currentRules.version,
-        research_version: researchV1.version, wall_ms: this.clock()}).returning({id: universes.id}).get();
+        research_version: researchV2.version, fleet_version: fleetV2.version, wall_ms: this.clock()}).returning({id: universes.id}).get();
       db.insert(colonies).values({
         universe_id: inserted.id, name: "Aster", galaxy, system, position, temperature, diameter, fields,
         levels: {}, stocks: currentRules.starting_stock.map(String), percentages: {},
@@ -289,7 +290,7 @@ export class Game {
       if (!head) break;
       const building = rules.buildings.find(entry => entry.id === head.building)!;
       const cursor = {time: colony.last_ms, levels: colony.levels, stocks: colony.stocks};
-      const {cost, level, duration, reason} = quote(rules, world.settings, colony, cursor, building, head.operation);
+      const {cost, level, duration, power, reason} = quote(rules, world.settings, colony, cursor, building, head.operation);
       if (reason) break;
       const wait = funding(rules, world.settings, colony, cursor, cost);
       if (wait === null || BigInt(colony.last_ms) + wait + duration > BigInt(MAX_MS)) break;
@@ -299,6 +300,7 @@ export class Game {
         break;
       }
       this.produceColony(world, colony, rules, start);
+      if (!enoughConstructionPower(rules, world.settings, colony, {...cursor, stocks: colony.stocks}, power)) break;
       colony.stocks = colony.stocks.map((stock, index) => stock.subtract(new Fraction(cost[index])));
       active = constructionEvent(db.insert(events).values({
         universe_id: world.id, colony_id: colony.id, due_ms: start + Number(duration),
@@ -392,6 +394,7 @@ export class Game {
     });
     const baseline = economy(rules, world.settings, colony, cursor.levels, colony.percentages);
     const full = queued.length + Number(Boolean(pending)) >= CONSTRUCTION_LIMIT;
+    const {technologies} = researchRegistry(world.research_version);
     const buildings: Offer[] = rules.buildings.map(entry => {
       const offer = quote(rules, world.settings, colony, cursor, entry);
       const forecast = projectJob(rules, world.settings, colony, {...cursor}, entry, "build");
@@ -413,6 +416,11 @@ export class Game {
       const oldGap = baseline.demand.subtract(baseline.generated);
       const reason = full ? "La file est pleine." : entry.legacy ? "Dépôt polyvalent hérité." : offer.reason;
       return {...entry, next_level: offer.level, cost: offer.cost.map(String),
+        research_requirements: Object.entries(entry.researchRequires ?? {}).map(([id, level]) =>
+          ({name: technologies.find(item => item.id === id)!.name, level})),
+        power_required: String(offer.power),
+        extra_fields: entry.id === "terrain_expander" && offer.level <= entry.maxLevel
+          ? extraFields(offer.level) - extraFields(offer.level - 1) : 0,
         duration_ms: offer.duration > BigInt(MAX_MS) ? null : Number(offer.duration), reason,
         funding_warning: !reason && forecast.warning !== null,
         demolition: removal && {level: removal.level, cost: removal.cost.map(String),
@@ -428,13 +436,14 @@ export class Game {
       const {building, operation, level} = pending.payload;
       const entry = rules.buildings.find(item => item.id === building)!;
       const pricedLevel = level + Number(operation === "demolish");
-      const duration = constructionTime(rules, entry, pricedLevel, colony.levels.fabricator ?? 0, world.settings);
+      const duration = constructionTime(rules, entry, pricedLevel, colony.levels.fabricator ?? 0, world.settings, colony.levels.microfactory);
       construction = {...pending, start_ms: pending.due_ms - Number(duration)};
     }
     const costs = [pending?.payload.cost, ...queued.map(job => job.cost)];
     const construction_total = rules.resources.map((_, index) =>
       String(costs.reduce((sum, cost) => sum + BigInt(cost?.[index] ?? "0"), 0n)));
-    return {...details, hourly: hourly.map(value => String(value.floor())), capacity: capacity.map(String),
+    return {...details, fields: colony.fields + extraFields(colony.levels.terrain_expander ?? 0),
+      used_fields: usedFields(rules, colony.levels), hourly: hourly.map(value => String(value.floor())), capacity: capacity.map(String),
       stocks: colony.stocks.map(value => String(value.floor())), buildings, construction, history,
       queued, construction_total, resource_details,
       power: {generated: String(generated), demand: String(demand), efficiency: Number(efficiency.multiply(new Fraction(100)).floor())}};

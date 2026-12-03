@@ -1,5 +1,11 @@
 # Historique
 
+## Équilibrage v4
+
+- Les nouveaux univers adoptent les coûts planétaires et technologiques de GestOgame V1.2, ainsi que ses coefficients de production et de stockage. Les sauvegardes v1 à v3 continuent avec leurs versions de règles.
+- Cinq installations planétaires deviennent constructibles. L’Atelier de microfabrication accélère les travaux et le Complexe d’extension du terrain ajoute des parcelles. Les trois autres affichent leur débouché prévu.
+- Les coûts et soutes du Cargo de transfert et du Vaisseau de colonisation, ainsi que le coût et la puissance du Satellite solaire, suivent le classeur.
+
 ## Barre de commandement
 
 - Raccourcis vers le journal et la carte des systèmes sous les réserves de chaque vue d’un univers.

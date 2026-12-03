@@ -17,7 +17,7 @@ test("fabrique un éclaireur, rappelle une flotte puis espionne depuis la galaxi
   await action("build", {colony: home.id, building: "array", level: 1});
   await action("build", {colony: home.id, building: "foundry", level: 1});
   await action("build", {colony: home.id, building: "cryopump", level: 1});
-  await action("advance", {seconds: 3600});
+  await action("advance", {seconds: 7200});
   await action("build", {colony: home.id, building: "fabricator", level: 1});
   await action("advance", {seconds: 2});
   await page.addInitScript(world => localStorage.setItem("perigee-universe", String(world)), id);
@@ -112,6 +112,7 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   });
   await page.goto("/#setup");
   await page.getByLabel("Nom", {exact: true}).fill("Banc orbital");
+  await page.getByLabel("Graine", {exact: true}).fill("altair");
   await page.getByRole("button", {name: "Créer l’univers"}).click();
   await expect(page.getByRole("heading", {name: "Aster", exact: true})).toBeVisible();
   await page.screenshot({path: testInfo.outputPath("vue-orbitale.png")});
@@ -132,9 +133,9 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await expect(foundry.getByRole("heading")).toBeFocused();
   const gains = foundry.getByRole("list", {name: "Gains au prochain niveau"});
   await expect(gains.getByRole("listitem")).toHaveCount(1);
-  await expect(gains.getByText("+48", {exact: true})).toBeVisible();
+  await expect(gains.getByText("+33", {exact: true})).toBeVisible();
   await expect(gains.locator(".resource-icon.alloy")).toBeVisible();
-  await expect(foundry.getByTitle("Énergie après travaux")).toContainText("−9");
+  await expect(foundry.getByTitle("Énergie après travaux")).toContainText("−11");
   await expect(page.getByRole("heading", {name: "Atelier de construction"})).toHaveCount(0);
   await page.screenshot({path: testInfo.outputPath("ressources.png")});
   await page.keyboard.press("Escape");
@@ -145,6 +146,14 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await workshop.click();
   await expect(page.getByRole("heading", {name: "Atelier de construction"})).toBeVisible();
   await expect(page.getByRole("article").locator("img")).toHaveAttribute("src", "/media/assets/facilities/fabricator.webp");
+  await expect(page.getByRole("button", {name: "Atelier de microfabrication · niveau 0"}))
+    .toHaveAccessibleDescription(/Accélère les chantiers et la fabrication/);
+  const expansion = page.getByRole("button", {name: "Complexe d’extension du terrain · niveau 0"});
+  await expansion.click();
+  await expect(page.getByText("+5 parcelles au prochain niveau")).toBeVisible();
+  await expect(page.getByText("d’énergie nette requise", {exact: false})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Construire Complexe d’extension du terrain niveau 1"})).toBeDisabled();
+  await workshop.click();
   await page.getByRole("button", {name: "Fermer la fiche"}).click();
   await expect(workshop).toBeFocused();
   await expect(page.getByRole("heading", {name: "Fonderie d’alliages"})).toHaveCount(0);
@@ -155,7 +164,7 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await foundryTile.click();
   await first.click();
   await expect(page.getByText("Niveau 1 en construction")).toBeVisible();
-  await expect(stocks.first()).toHaveText("405");
+  await expect(stocks.first()).toHaveText("440");
   await page.getByRole("button", {name: "Annuler"}).click();
   await expect(stocks).toHaveText(["500", "500", "0"]);
   await first.click();
@@ -277,7 +286,7 @@ test("deux ordres concurrents ne débitent qu’un seul chantier", async ({reque
   const responses = await Promise.all([request.post(`${url}/build`, {data}), request.post(`${url}/build`, {data})]);
   expect(responses.map(response => response.status()).sort()).toEqual([200, 400]);
   const snapshot = await (await request.get(url)).json();
-  expect(snapshot.colonies[0].stocks).toEqual(["405", "470", "0"]);
+  expect(snapshot.colonies[0].stocks).toEqual(["440", "485", "0"]);
 });
 
 test("choix de Hubble et multiplicateurs affichés dans la partie", async ({page}) => {
@@ -329,17 +338,17 @@ test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, re
   await expect(mines.getByRole("progressbar")).toHaveCount(1);
   await mines.getByRole("button", {name: "Fonderie d’alliages · niveau 0"}).click();
   const minesTop = await mines.evaluate(element => (element as HTMLElement).offsetTop);
-  for (let level = 3; level <= 4; level++) {
+  for (let level = 3; level <= 5; level++) {
     await page.getByRole("button", {name: `Ajouter à la file Fonderie d’alliages niveau ${level}`}).click();
   }
-  await expect(page.getByRole("heading", {name: /File de construction 4 \/ 10/})).toBeVisible();
+  await expect(page.getByRole("heading", {name: /File de construction 5 \/ 10/})).toBeVisible();
   expect(await mines.evaluate(element => (element as HTMLElement).offsetTop)).toBe(minesTop);
-  await expect(page.getByRole("list", {name: "Coût total de la file"}).getByText("770")).toBeVisible();
-  await expect(page.getByRole("list", {name: "Coût total de la file"}).getByText("243")).toBeVisible();
+  await expect(page.getByRole("list", {name: "Coût total de la file"}).getByText("790")).toBeVisible();
+  await expect(page.getByRole("list", {name: "Coût total de la file"}).getByText("195")).toBeVisible();
   await expect(page.getByRole("list", {name: "Chantiers programmés"}).getByRole("img", {name: /Réserves insuffisantes/})).toBeVisible();
-  await page.getByRole("button", {name: "Retirer Fonderie d’alliages niveau 4"}).click();
-  await expect(page.getByRole("heading", {name: /File de construction 3 \/ 10/})).toBeVisible();
-  for (let level = 4; level <= 10; level++) {
+  await page.getByRole("button", {name: "Retirer Fonderie d’alliages niveau 5"}).click();
+  await expect(page.getByRole("heading", {name: /File de construction 4 \/ 10/})).toBeVisible();
+  for (let level = 5; level <= 10; level++) {
     await page.getByRole("button", {name: `Ajouter à la file Fonderie d’alliages niveau ${level}`, exact: true}).click();
   }
   await expect(page.getByRole("heading", {name: /File de construction 10 \/ 10/})).toBeVisible();
@@ -379,30 +388,26 @@ test("hachure un chantier sans réserves et le démarre après mise en file", as
   })).json();
   const address = `/api/universes/${id}`;
   const paused = await (await request.post(`${address}/clock`, {data: {paused: true, rate: 1}})).json();
-  const colony = paused.colonies[0].id;
-  await page.goto("/#facilities");
+  await page.goto("/#industry");
   await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
-  await page.getByRole("link", {name: "Installations", exact: true}).click();
-  await expect(page.locator('.building-tile[aria-label="Laboratoire de recherche · niveau 0"][data-unavailable]')).toHaveCount(0);
-  await request.post(`${address}/build`, {data: {colony, building: "institute", level: 1}});
-  const before = await (await request.post(`${address}/advance`, {data: {seconds: 95}})).json();
-  const institute = page.getByRole("button", {name: "Laboratoire de recherche · niveau 1"});
-  await expect(institute).toHaveAccessibleDescription("Accélère les recherches · Réserves insuffisantes pour démarrer.");
-  await expect(institute).toHaveAttribute("data-unavailable", "");
-  expect(await institute.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toContain("repeating-linear-gradient");
-  await institute.screenshot({path: testInfo.outputPath("institut-hachure.png")});
-  const quickAdd = page.getByRole("button", {name: "Mise en file rapide · Laboratoire de recherche vers le niveau 2"});
+  await page.getByRole("link", {name: "Ressources", exact: true}).click();
+  const warehouse = page.getByRole("button", {name: "Entrepôt d’alliage · niveau 0"});
+  await expect(warehouse).toHaveAccessibleDescription("Stocke l’alliage · Réserves insuffisantes pour démarrer.");
+  await expect(warehouse).toHaveAttribute("data-unavailable", "");
+  expect(await warehouse.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toContain("repeating-linear-gradient");
+  await warehouse.screenshot({path: testInfo.outputPath("entrepot-hachure.png")});
+  const quickAdd = page.getByRole("button", {name: "Mise en file rapide · Entrepôt d’alliage vers le niveau 1"});
   await expect(quickAdd).toBeEnabled();
   await quickAdd.click();
   await expect(page.getByRole("heading", {name: /File de construction 1 \/ 10/})).toBeVisible();
   const queued = await (await request.get(address)).json();
-  expect(queued.colonies[0].stocks).toEqual(before.colonies[0].stocks);
+  expect(queued.colonies[0].stocks).toEqual(paused.colonies[0].stocks);
   const [job] = queued.colonies[0].queued;
-  expect(job).toMatchObject({building: "institute", level: 2});
+  expect(job).toMatchObject({building: "alloy_vault", level: 1});
   expect(job.start_ms).toBeGreaterThan(queued.universe.simulated_ms);
   const seconds = Math.ceil((job.start_ms - queued.universe.simulated_ms) / 1000);
   await request.post(`${address}/advance`, {data: {seconds}});
-  await expect(page.getByRole("progressbar", {name: "Laboratoire de recherche · construction vers le niveau 2"})).toBeVisible();
+  await expect(page.getByRole("progressbar", {name: "Entrepôt d’alliage · construction vers le niveau 1"})).toBeVisible();
 });
 
 test("abrège les stocks et conserve leur valeur exacte au survol", async ({page, request}) => {
@@ -460,10 +465,16 @@ test("programme une recherche dont deux niveaux préalables sont déjà dans la 
 
 test("construit le laboratoire puis annule et termine une recherche illustrée", async ({page, request}, testInfo) => {
   const {id} = await (await request.post("/api/universes", {
-    data: {name: "Institut orbital", seed: "spectre", mode: "custom", settings: {research_speed: 20}},
+    data: {name: "Institut orbital", seed: "spectre", mode: "custom", settings: {research_speed: 20, economy_speed: 100}},
   })).json();
   const address = `/api/universes/${id}`;
   await request.post(`${address}/clock`, {data: {paused: true, rate: 1}});
+  const {colonies: [home]}: Snapshot = await (await request.get(address)).json();
+  for (const building of ["array", "cryopump"]) {
+    const response = await request.post(`${address}/build`, {data: {colony: home.id, building, level: 1}});
+    expect(response.ok(), await response.text()).toBeTruthy();
+  }
+  await request.post(`${address}/advance`, {data: {seconds: 7200}});
   await page.goto("/#research");
   await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
   await page.getByRole("link", {name: "Recherche", exact: true}).click();
@@ -480,7 +491,7 @@ test("construit le laboratoire puis annule et termine une recherche illustrée",
   await page.getByRole("button", {name: "Laboratoire de recherche · niveau 0", exact: true}).click();
   await page.getByRole("button", {name: "Construire Laboratoire de recherche niveau 1", exact: true}).click();
   await expect(page.getByText("Niveau 1 en construction")).toBeAttached();
-  await request.post(`${address}/advance`, {data: {seconds: 95}});
+  await request.post(`${address}/advance`, {data: {seconds: 1}});
 
   await page.getByRole("link", {name: "Recherche", exact: true}).click();
   await optics.click();

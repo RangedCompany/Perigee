@@ -5,6 +5,7 @@ import { fusion } from "./fusion.js";
 import { universePresets, type PresetId } from "./universe-presets.js";
 import v1 from "./v1.js";
 import { withV3Costs } from "./v3.js";
+import { withGestOgameBalance } from "./v4.js";
 import { institute } from "./research.js";
 import { shipyard } from "./fleet.js";
 
@@ -30,10 +31,12 @@ const v2: Registry = {
   buildings: [...withSeparateStorage(v1.buildings.map(entry => entry.id === "cryopump"
     ? {...entry, baseCosts: [110, 55, 0], requires: {}} : entry)), fusion],
 };
-export const currentRules: Registry = {...v2, version: 3, buildings: [...withV3Costs(v2.buildings), institute, shipyard]};
+const v3: Registry = {...v2, version: 3, buildings: [...withV3Costs(v2.buildings), institute, shipyard]};
+export const currentRules = withGestOgameBalance(v3);
 const registries = new Map<number, Registry>([
   [v1.version, {...v1, buildings: [...withSeparateStorage(v1.buildings), fusion, institute, shipyard]}],
   [v2.version, {...v2, buildings: [...v2.buildings, institute, shipyard]}],
+  [v3.version, v3],
   [currentRules.version, currentRules],
 ]);
 export function registry(version: number) {
