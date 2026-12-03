@@ -1,6 +1,10 @@
+import type { Building } from "../shared/index.js";
 import type { Registry } from "./index.js";
 
-const v1: Registry = {
+export const buildingPricing = {costFormula: "exponential", roundingMode: "floor", maxLevel: 100} as const;
+
+type BuildingData = Omit<Building, keyof typeof buildingPricing>;
+const data: Omit<Registry, "buildings"> & {buildings: BuildingData[]} = {
   "version": 1,
   "constructionUsesEconomySpeed": false,
   "homeDiameter": 12800,
@@ -25,7 +29,6 @@ const v1: Registry = {
     6000
   ],
   "base_power": 12,
-  "max_level": 100,
   "base_fields": 140,
   "settings": {
     "global_speed": "1",
@@ -59,24 +62,15 @@ const v1: Registry = {
       "english_name": "Orbital Foundry",
       "description": "Sépare les métaux du régolithe et coule les alliages de structure.",
       "kind": "production",
-      "cost": [
+      "baseCosts": [
         95,
         30,
         0
       ],
-      "growth": [
-        [
-          3,
-          2
-        ],
-        [
-          8,
-          5
-        ],
-        [
-          1,
-          1
-        ]
+      "costMultiplier": [
+        "3/2",
+        "8/5",
+        "1/1"
       ],
       "seconds": 36,
       "output": [
@@ -99,24 +93,15 @@ const v1: Registry = {
       "english_name": "Silicate Garden",
       "description": "Fait croître des réseaux cristallins dans des serres sous pression.",
       "kind": "production",
-      "cost": [
+      "baseCosts": [
         70,
         55,
         0
       ],
-      "growth": [
-        [
-          8,
-          5
-        ],
-        [
-          3,
-          2
-        ],
-        [
-          1,
-          1
-        ]
+      "costMultiplier": [
+        "8/5",
+        "3/2",
+        "1/1"
       ],
       "seconds": 42,
       "output": [
@@ -139,24 +124,15 @@ const v1: Registry = {
       "english_name": "Cryogenic Station",
       "description": "Condense les composés volatils. Les colonies froides améliorent son rendement.",
       "kind": "production",
-      "cost": [
+      "baseCosts": [
         110,
         55,
         10
       ],
-      "growth": [
-        [
-          8,
-          5
-        ],
-        [
-          8,
-          5
-        ],
-        [
-          7,
-          4
-        ]
+      "costMultiplier": [
+        "8/5",
+        "8/5",
+        "7/4"
       ],
       "seconds": 54,
       "output": [
@@ -181,24 +157,15 @@ const v1: Registry = {
       "english_name": "Photovoltaic Array",
       "description": "Capte le rayonnement de l’étoile. Les orbites intérieures sont mieux exposées.",
       "kind": "energy",
-      "cost": [
+      "baseCosts": [
         80,
         40,
         0
       ],
-      "growth": [
-        [
-          3,
-          2
-        ],
-        [
-          3,
-          2
-        ],
-        [
-          1,
-          1
-        ]
+      "costMultiplier": [
+        "3/2",
+        "3/2",
+        "1/1"
       ],
       "seconds": 31,
       "output": [
@@ -221,24 +188,15 @@ const v1: Registry = {
       "english_name": "Logistics Vault",
       "description": "Étend la capacité de stockage des trois ressources de la colonie.",
       "kind": "storage",
-      "cost": [
+      "baseCosts": [
         160,
         60,
         15
       ],
-      "growth": [
-        [
-          7,
-          4
-        ],
-        [
-          8,
-          5
-        ],
-        [
-          3,
-          2
-        ]
+      "costMultiplier": [
+        "7/4",
+        "8/5",
+        "3/2"
       ],
       "seconds": 58,
       "output": [
@@ -261,24 +219,15 @@ const v1: Registry = {
       "english_name": "Fabrication Workshop",
       "description": "Accélère les chantiers suivants par fabrication automatisée.",
       "kind": "facility",
-      "cost": [
+      "baseCosts": [
         180,
         100,
         35
       ],
-      "growth": [
-        [
-          9,
-          5
-        ],
-        [
-          7,
-          4
-        ],
-        [
-          8,
-          5
-        ]
+      "costMultiplier": [
+        "9/5",
+        "7/4",
+        "8/5"
       ],
       "seconds": 70,
       "output": [
@@ -301,4 +250,5 @@ const v1: Registry = {
   ]
 };
 
+const v1: Registry = {...data, buildings: data.buildings.map(entry => ({...entry, ...buildingPricing}))};
 export default v1;

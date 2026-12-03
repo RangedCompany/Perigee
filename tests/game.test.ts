@@ -14,9 +14,9 @@ const foundry = currentRules.buildings[0];
 test("coûts exacts par ressource jusqu’au niveau 100", () => {
   const settings = settingsFor("standard", {});
   expect(constructionCost(foundry, 1, settings)).toEqual([95n, 30n, 0n]);
-  expect(constructionCost(foundry, 2, settings)).toEqual([142n, 48n, 0n]);
+  expect(constructionCost(foundry, 2, settings)).toEqual([142n, 45n, 0n]);
   expect(constructionCost(foundry, 100, settings)).toEqual([
-    (95n * 3n ** 99n) / 2n ** 99n, (30n * 8n ** 99n) / 5n ** 99n, 0n,
+    (95n * 3n ** 99n) / 2n ** 99n, (30n * 3n ** 99n) / 2n ** 99n, 0n,
   ]);
 });
 
@@ -108,6 +108,7 @@ describe("simulation et SQLite", () => {
 
   test("départ classique, avertissement sans blocage et production indépendante par mine", () => {
     const world = create();
+    expect(game.state(world).universe.rule_version).toBe(3);
     const initial = colony(world);
     expect(initial).toMatchObject({stocks: ["500", "500", "0"], hourly: ["30", "15", "0"],
       levels: {}, fields: 163, power: {generated: "0", demand: "0"}});
@@ -142,6 +143,30 @@ describe("simulation et SQLite", () => {
     wall += 3600;
     expect(colony(world).construction?.due_ms).toBe(36_000);
     expect(colony(world).hourly).toEqual(["360", "240", "80"]);
+  });
+
+  test.each([[2, "48"], [3, "45"]])("v%i conserve le devis, le débit et le remboursement après reprise", (version, silica) => {
+    const world = create();
+    const db = game.database.db;
+    db.update(universes).set({rule_version: version}).where(eq(universes.id, world)).run();
+    const initial = colony(world);
+    game.state(world, "clock", {paused: true, rate: 1});
+    const order = {colony: initial.id, building: "foundry"};
+    game.state(world, "build", {...order, level: 1});
+    const expected = ["142", silica, "0"];
+    expect(colony(world).buildings.find(item => item.id === "foundry")?.cost).toEqual(expected);
+    const waiting = game.state(world, "build", {...order, level: 2, cost: ["0", "0", "0"]}).colonies[0];
+    expect(waiting.queued[0].cost).toEqual(expected);
+    expect(() => game.state(world, "build", {...order, level: 2})).toThrow("Le niveau a changé");
+    restart();
+    const active = game.state(world, "advance", {seconds: 36}).colonies[0];
+    expect(active.construction?.payload.cost).toEqual(expected);
+    expect(active.stocks).toEqual(["263", String(470 - Number(silica)), "0"]);
+    restart();
+    const cancellation = {colony: initial.id, event: active.construction?.id};
+    expect(game.state(world, "cancel", cancellation).colonies[0].stocks).toEqual(["405", "470", "0"]);
+    expect(() => game.state(world, "cancel", cancellation)).toThrow("disponible");
+    expect(colony(world).levels).toEqual({foundry: 1});
   });
 
   test("pause, avance, reprise et vitesse temporaire persistées", () => {
@@ -302,7 +327,7 @@ describe("simulation et SQLite", () => {
     const id = colony(world).id;
     for (let level = 1; level <= 4; level++) game.state(world, "build", {colony: id, building: "foundry", level});
     const waiting = colony(world);
-    expect(waiting.construction_total).toEqual(["770", "276", "0"]);
+    expect(waiting.construction_total).toEqual(["770", "243", "0"]);
     expect(waiting.queued.map(job => job.start_ms)).toEqual([36_000, 81_000, 32_400_000]);
     expect(waiting.queued[0].warning).toBeNull();
     expect(waiting.queued[2].warning).toMatch(/insuffisantes/);
@@ -314,7 +339,7 @@ describe("simulation et SQLite", () => {
     wall += 32_400_000 - 137_250;
     restart();
     game.checkpoint();
-    expect(colony(world).construction?.payload).toMatchObject({level: 4, cost: ["320", "122", "0"]});
+    expect(colony(world).construction?.payload).toMatchObject({level: 4, cost: ["320", "101", "0"]});
     expect(colony(world).stocks[0]).toBe("0");
     expect(colony(world).queued).toHaveLength(0);
   });
@@ -348,7 +373,7 @@ describe("simulation et SQLite", () => {
   test("bastion finançable à tous les niveaux, même avec des coefficients personnalisés", () => {
     const settings = settingsFor("custom", {building_cost: 1000, storage: "0.001"});
     const vault = currentRules.buildings.find(building => building.id === "alloy_vault")!;
-    for (let level = 0; level < currentRules.max_level; level++) {
+    for (let level = 0; level < vault.maxLevel; level++) {
       const capacity = storageCapacity(currentRules, settings, {alloy_vault: level})[0];
       expect(capacity).toBeGreaterThanOrEqual(constructionCost(vault, level + 1, settings)[0]);
     }

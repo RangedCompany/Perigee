@@ -221,6 +221,7 @@ test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, re
   await expect(page.getByRole("heading", {name: /File de construction 4 \/ 10/})).toBeVisible();
   expect(await mines.evaluate(element => (element as HTMLElement).offsetTop)).toBe(minesTop);
   await expect(page.getByRole("list", {name: "Coût total de la file"}).getByText("770")).toBeVisible();
+  await expect(page.getByRole("list", {name: "Coût total de la file"}).getByText("243")).toBeVisible();
   await expect(page.getByRole("list", {name: "Chantiers programmés"}).getByRole("img", {name: /Réserves insuffisantes/})).toBeVisible();
   await page.getByRole("button", {name: "Retirer Fonderie orbitale niveau 4"}).click();
   await expect(page.getByRole("heading", {name: /File de construction 3 \/ 10/})).toBeVisible();

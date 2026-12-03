@@ -1,0 +1,52 @@
+# Audit et équilibrage économique v3
+
+La v3 s’applique aux nouveaux univers. Les parties v1 et v2 continuent avec leur registre. La refonte couvre les neuf bâtiments constructibles et le bastion hérité. Elle conserve tous les coûts de niveau 1, ainsi que les règles de production, de stockage, d’énergie et de temps de chantier.
+
+## Inventaire et coefficients
+
+Les vecteurs sont dans l’ordre **alliage / silice / volatils**. L’ancien coefficient est celui de la v2. Les coefficients des composantes dont le coût de base est nul apparaissent comme « — ». Le plafond des bâtiments est de 100 niveaux, soumis aux parcelles, aux prérequis, aux réserves et à la plage de l’horloge.
+
+| Élément du jeu | Catégorie | Base v2 et v3 | Ancien multiplicateur | Nouveau multiplicateur | Formule | Équivalence et justification |
+|---|---|---|---|---|---|---|
+| Fonderie orbitale | Production | 95 / 30 / 0 | 1,50 / 1,60 / — | 1,50 | Exponentielle | Mine de métal. Le coût secondaire en silice suit désormais la cadence de l’alliage. |
+| Jardin silicaté | Production | 70 / 55 / 0 | 1,60 / 1,50 / — | 1,60 | Exponentielle | Mine de cristal. Le coût en silice rejoint celui de l’alliage pour maintenir le poids des deux ressources. |
+| Station cryogénique | Production | 110 / 55 / 0 | 1,60 / 1,60 / — | 1,50 | Exponentielle | Synthétiseur de deutérium. Allège l’accès aux volatils qui financent la fusion et l’atelier. L’absence de coût en volatils permet de produire la première unité. |
+| Champ photovoltaïque | Énergie | 80 / 40 / 0 | 1,50 / 1,50 / — | 1,50 | Exponentielle | Centrale solaire. Même cadence. La position orbitale module toujours sa puissance. |
+| Réacteur de fusion | Énergie | 900 / 360 / 180 | 1,80 / 1,80 / 1,80 | 1,80 | Exponentielle | Centrale de fusion. Même coût et consommation de volatils. Prérequis station cryogénique 5. |
+| Atelier de fabrication | Installation | 180 / 100 / 35 | 1,80 / 1,75 / 1,60 | **1,80** | Exponentielle | Équivalent fonctionnel de l’usine de robots. Prérequis fonderie 1 et champ solaire 1. Le coefficient de référence 2,00 augmentait trop le prix de ce gain de temps décroissant. 1,80 maintient la progression en alliage et renchérit la silice et les volatils plus graduellement. |
+| Bastion d’alliage | Stockage | 1 000 / 0 / 0 | 2,00 / — / — | 2,00 | Exponentielle | Hangar de métal. Même cadence que le doublement de sa capacité. |
+| Bastion de silice | Stockage | 1 000 / 500 / 0 | 2,00 / 2,00 / — | 2,00 | Exponentielle | Hangar de cristal. Même cadence et maintien du financement via l’alliage et la silice. |
+| Bastion de volatils | Stockage | 1 000 / 1 000 / 0 | 2,00 / 2,00 / — | 2,00 | Exponentielle | Réservoir de deutérium. L’absence de volatils dans son prix évite une dépendance à sa propre production. |
+| Bastion logistique | Stockage hérité | 160 / 60 / 15 | 1,75 / 1,60 / 1,50 | 1,75 / 1,60 / 1,50 | Exponentielle | Ancien entrepôt polyvalent. Son coût historique reste applicable aux constructions héritées et à la démolition. Ce bâtiment n’est plus proposé à la construction. |
+
+En v1, la station cryogénique coûtait 110 / 55 / 10, avec une croissance de 1,60 / 1,60 / 1,75 et un prérequis de champ photovoltaïque 1. Ces règles restent propres à la v1. Les autres bâtiments sans prérequis dans le tableau ont une liste de prérequis vide. La démolition et les réglages de rendement opèrent sur les bâtiments existants.
+
+Le registre, les actions REST et le schéma SQLite ne contiennent aucune recherche, technologie de civilisation, unité, flotte produite, défense ou amélioration d’unité jouable. L’atelier est la seule installation constructible. Les coefficients de recherche, de flotte et de carburant sont stockés comme réglages de partie. Les espaces de code combat et IA préparent des systèmes futurs. Il n’existe donc aucune entrée à laquelle appliquer actuellement une progression avancée ou un prix fixe par quantité.
+
+## Architecture, données et compatibilité
+
+- [Le calculateur de coûts](../packages/formulas/cost.ts) expose trois formules, un cumul par niveau et le prix de démolition. Les coûts de base, multiplicateurs, formule, mode d’arrondi et plafond sont déclarés dans le registre. Il accepte un coefficient commun ou un vecteur de coefficients pour les règles historiques.
+- [L’adaptateur de construction](../packages/formulas/index.ts) combine la règle du bâtiment, le coefficient général des coûts et la surcharge par bâtiment avant l’unique arrondi. Le devis, la projection de file, la capacité minimale d’un bastion et le débit à l’exécution passent par ce calcul. Le devis et le prix payé sont sérialisés en chaînes. La durée a sa propre croissance de 1,25 et la production industrielle sa propre croissance de 1,10, multipliée par le niveau.
+- Le Worker valide l’ordre, recalcule le prix à l’exécution et débite dans la transaction qui démarre le chantier. Le niveau proposé est vérifié côté serveur. Une annulation reprend le coût effectivement payé de l’événement. Les déclarations de prix du client n’entrent pas dans le calcul.
+- Le schéma SQLite reste en version 4. Le choix du registre passe par `universe.rule_version`. Les niveaux, les réserves, les échéances et les devis des anciens univers gardent leur sens. Les files non payées continuent à utiliser le registre de leur univers. Aucune migration SQL et aucune conversion automatique des parties existantes ne sont nécessaires.
+- La base locale a été lue en lecture seule. La vérification SQLite a retourné `ok`, sans violation de clé étrangère. Elle contenait une partie v2, une colonie, 76 événements de construction terminés et aucun chantier actif ou en file lors du relevé. Une copie SQLite a été ouverte avec le nouveau moteur et ses dix offres ont été recalculées. Les scénarios automatisés couvrent séparément le cas v2 avec une file non vide lors du redémarrage.
+
+## Simulation et décision
+
+Les [résultats détaillés](simulation-couts-v3.md) comparent les dix bâtiments aux niveaux 1, 5, 10, 15, 20, 25, 30, 40, 50, 75 et 100. Ils incluent coûts unitaires et cumulés exacts, écarts par ressource, temps de financement et de chantier, gain marginal et retour partiel. Le [script de simulation](../tools/simulate-costs.ts) utilise les formules du jeu. Après `npm run build`, la commande `node .build/tools/simulate-costs.js` émet les tableaux.
+
+- **Début de partie.** Les premiers niveaux se financent avec les mêmes stocks. Dans le parcours à ×1 testé depuis 500 / 500 / 0, l’atelier 1 termine à 4 h 41 en v3 contre 4 h 46 en v2. Un atelier demandé avant toute production de volatils attend leur arrivée. Il faut développer la station cryogénique auparavant pour éviter de bloquer la tête de file.
+- **Milieu de partie.** La fonderie 10 passe de 2 061 à 1 153 silices. Son financement estimé passe de 15 h 18 à 8 h 34 dans le portefeuille fixe. Le jardin 10 passe de 2 114 à 3 779 silices. Son financement reste à 23 h 34 dans ce scénario, où l’alliage est limitant, mais le retour partiel passe de 14 h 57 à 26 h 43. La station 20 passe d’un blocage de stockage en alliage à un financement en 23 jours avec les mêmes bastions.
+- **Atelier.** À 2,00, l’atelier 10 aurait demandé 92 160 alliages et dépassé le plafond de la colonie de référence. À 1,80, il en coûte 35 704. Dans le scénario tardif à capacité ajustée, le niveau 30 passe de 1 456 673 jours de financement avec le candidat 2,00 à 68 612 jours avec 1,80. Le temps de chantier est divisé par `1 + niveauAtelier/4`. Entre les niveaux 29 et 30, le gain de temps supplémentaire est de 2,94 % pour un chantier donné. L’atelier reste intéressant à faible niveau et perd en rentabilité à haut niveau.
+- **Fin de partie.** Même avec des bastions adaptés, la fonderie 50 demande 65 269 jours dans le scénario tardif à ×1. Les cibles 75 et 100 dépassent la plage de l’horloge dans ce scénario. Le coût croît plus vite que le débit industriel, surtout avec le solaire linéaire et des parcelles limitées. Les niveaux 75 à 100 sont des bornes de calcul. À ×1, ils ne constituent pas une progression réaliste dans les scénarios étudiés.
+- Les trois stratégies courtes restent distinctes. Le solaire alimente les premières mines sans carburant. La station ouvre l’accès aux volatils et rend la fusion soutenable. L’atelier raccourcit les travaux lorsque l’approvisionnement suit. La simulation ne mesure pas un parcours optimal. Les gains sont sensibles à la position, au climat, au mix énergétique et aux coefficients d’univers.
+
+## Vérification
+
+Les quatre commandes du projet passent. `npm run typecheck` et `npm run build` valident les contrats TypeScript et la compilation. `npm test` réussit 43 tests. `npm run test:e2e` réussit 7 scénarios sous Chrome, dont le contrôle du cumul affiché en alliage et en silice.
+
+## Références externes
+
+- L’archive des formules du forum OGame répertorie les facteurs 1,50 pour métal, deutérium et solaire, 1,60 pour cristal et 1,80 pour fusion. Elle distingue aussi l’arrondi de l’astrophysique. Ces valeurs servent de point de comparaison aux bâtiments existants. [Formula Thread v3](https://board.en.ogame.gameforge.com/index.php?postID=5278171&thread/548906-formula-thread-v3/=)
+- Les deux calculateurs ont été consultés pour le classement des éléments. Leurs valeurs et arrondis ne servent pas à valider les tests de Périgée. Les coefficients proposés pour les infrastructures et recherches absentes, dont le dock et le scanner, ne sont pas déclarés confirmés ni inscrits au registre. [Coûts classiques](https://proxyforgame.com/fr/costs) · [Coûts des formes de vie](https://proxyforgame.com/fr/lfcosts)
+- Le classeur historique lié par l’équipe OGame donne, dans `Formulas Building` A3 et A16, un coût exponentiel multiplié par le niveau. Dans `PTS LF values (current)`, la colonne I donne notamment 1,20 pour Meditation Enclave (I32), 1,30 pour Research Centre (I4), 1,40 pour Orbital Den (I18), 1,50 pour High-Performance Extractors (I15) et 1,70 pour Academy of Sciences (I5). Le facteur 1,45 ne figure pas dans les colonnes de croissance des coûts en ressources des bâtiments et technologies de cette feuille. Ces valeurs sont propres aux éléments et à cette révision historique. Aucune valeur n’est inscrite dans le registre de Périgée pour les formes de vie. [Notes d’équilibrage](https://board.en.ogame.gameforge.com/index.php?postID=7179569&thread/832271-lifeforms-balance-notes/=) · [LFMaster903.xlsx](https://ogame.comastuff.com/LFMaster903.xlsx)

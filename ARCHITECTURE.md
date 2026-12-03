@@ -24,6 +24,8 @@ flowchart LR
 
 Les montants entiers sont des `BigInt`. L’intégration économique utilise des fractions exactes à numérateur et dénominateur BigInt. Elle conserve les restes même après de nombreuses lectures. L’API transmet les grands montants en chaînes. Decimal.js sera utile si une règle future impose une précision décimale finie ou des opérations non rationnelles.
 
+Le calculateur de coûts utilise les définitions du registre avant l’arrondi par ressource. Le devis, le financement, la capacité minimale de stockage et le débit d’un chantier utilisent la même formule. La version de règles enregistrée à la création de l’univers fixe ses coefficients pour les relectures et les ordres en attente.
+
 ## Simulation
 
 - L’horloge monotone du processus avance à partir d’une ancre murale. Après redémarrage, la dernière date enregistrée permet le rattrapage.

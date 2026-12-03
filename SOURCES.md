@@ -29,7 +29,7 @@ Consultation le **2 décembre 2026**. La version **13.2.0-r3** a été annoncée
 
 ## Comparaison des coûts
 
-Relevé de niveau 1 sur les archives françaises et anglaises, sans bonus. Les bâtiments actuels de Périgée gardent leur équilibrage. Les nouveaux bastions reprennent les coûts et la croissance ×2 des entrepôts correspondants. Leurs capacités suivent les règles locales. [Forum français](https://board.fr.ogame.gameforge.com/index.php?postID=11765361&thread%2F710820-options-formules%2F=) · [Archives anglaises](https://board.en.ogame.gameforge.com/index.php?postID=842136&thread%2F78613-all-buildings-researches-fleets-and-defences%2F=)
+Relevé de niveau 1 sur les archives françaises et anglaises, sans bonus. Les bastions reprennent les coûts et la croissance ×2 des entrepôts correspondants. Leurs capacités suivent les règles locales. Les coefficients d’évolution des nouveaux univers suivent l’[équilibrage v3](docs/equilibrage-v3.md). [Forum français](https://board.fr.ogame.gameforge.com/index.php?postID=11765361&thread%2F710820-options-formules%2F=) · [Archives anglaises](https://board.en.ogame.gameforge.com/index.php?postID=842136&thread%2F78613-all-buildings-researches-fleets-and-defences%2F=)
 
 | Équivalence de fonction | Périgée, alliage / silice | OGame, métal / cristal | Croissance OGame |
 |---|---:|---:|---:|

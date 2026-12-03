@@ -15,11 +15,12 @@ export function quote(rules: Registry, settings: Settings, site: Site, cursor: C
   const build = operation === "build";
   const level = current + (build ? 1 : -1);
   const pricedLevel = build ? level : Math.max(1, current);
-  const cost = constructionCost(building, Math.max(0, level), settings);
+  const validLevel = level >= Number(build) && level <= building.maxLevel;
+  const cost = validLevel ? constructionCost(building, level, settings, operation) : building.baseCosts.map(() => 0n);
   const duration = constructionTime(rules, building, pricedLevel, levels.fabricator ?? 0, settings);
   let reason: string | null = null;
   if (level < 0) reason = "Aucun niveau à démolir.";
-  else if (level > rules.max_level) reason = "Niveau maximal atteint.";
+  else if (level > building.maxLevel) reason = "Niveau maximal atteint.";
   else if (build && Object.values(levels).reduce((sum, value) => sum + value, 0) >= site.fields) {
     reason = "La colonie est à court de parcelles.";
   } else if (build && Object.entries(building.requires).some(([key, required]) => (levels[key] ?? 0) < required)) {

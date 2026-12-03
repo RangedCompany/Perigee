@@ -1,13 +1,15 @@
 import type { Building } from "../shared/index.js";
+import { buildingPricing } from "./v1.js";
 
 export const fusion: Building = {
+  ...buildingPricing,
   id: "fusion",
   name: "Réacteur de fusion",
   english_name: "Fusion Reactor",
   description: "Convertit les volatils en énergie. Sa puissance diminue si le carburant vient à manquer.",
   kind: "energy",
-  cost: [900, 360, 180],
-  growth: [[9, 5], [9, 5], [9, 5]],
+  baseCosts: [900, 360, 180],
+  costMultiplier: "1.8",
   seconds: 85,
   output: [0, 0, 0],
   demand: 0,

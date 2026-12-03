@@ -9,7 +9,8 @@
 | Persistance | Drizzle/SQLite, versions de règles, migrations, instantanés et restauration | Testée |
 | Horloge | Pause, reprise, avance, accélération ×1000, rattrapage hors ligne, événements simultanés, rollback, résolution unique | Testée |
 | Parties | Création standard ou personnalisée, graines, coordonnées, tailles, climat, parcelles, sélection et sauvegarde des réglages | Vérifiée |
-| Multiplicateurs | Préréglages Classique ×1 et Hubble FR, économie liée à la production et aux chantiers en v2, options locales indépendantes | Vérifiée |
+| Multiplicateurs | Préréglages Classique ×1 et Hubble FR, économie liée à la production et aux chantiers à partir de la v2, options locales indépendantes | Vérifiée |
+| Coûts | Coefficients v3 par bâtiment, devis et prix payés exacts, registres v1/v2 conservés | Testée |
 | Multiplicateurs | Recherche, trois catégories de flotte et carburant, valeurs configurables et sauvegardées | Vérifiée |
 | Paramètres futurs | Application des vitesses de recherche et de flotte, carburant, formes de vie, nourriture, population, fret, expéditions, événements, bots et bonus | À implémenter |
 | Paramètres futurs | Ressources et technologies initiales, circularité, protections, pillage, débris, réparation, lunes, colonisation, activation des systèmes | À implémenter |

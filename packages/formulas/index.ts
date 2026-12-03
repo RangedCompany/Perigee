@@ -1,6 +1,7 @@
 import type { Registry } from "../game-data/index.js";
 import type { Building, Settings } from "../shared/index.js";
 import { Fraction } from "./fraction.js";
+import { calculateCost, calculateDemolitionCost } from "./cost.js";
 
 export const HOUR = 3_600_000;
 const F = (value: number | bigint, denominator: number | bigint = 1) => new Fraction(value, denominator);
@@ -9,10 +10,10 @@ const lesser = (a: Fraction, b: Fraction) => a.lessThan(b) ? a : b;
 const override = (settings: Settings, id: string, key: "cost" | "speed" | "output") =>
   exact(settings.overrides[id]?.[key] ?? "1");
 
-export function constructionCost(entry: Building, level: number, settings: Settings) {
+export function constructionCost(entry: Building, level: number, settings: Settings, operation: "build" | "demolish" = "build") {
   const multiplier = exact(settings.building_cost).multiply(override(settings, entry.id, "cost"));
-  return entry.cost.map((base, index) => F(base).multiply(F(...entry.growth[index]).power(level - 1))
-    .multiply(multiplier).floor());
+  const calculate = operation === "demolish" ? calculateDemolitionCost : calculateCost;
+  return calculate(entry, level, multiplier);
 }
 
 export function constructionTime(rules: Registry, entry: Building, level: number, workshop: number, settings: Settings) {
@@ -31,7 +32,7 @@ export function storageCapacity(rules: Registry, settings: Settings, levels: Rec
     const index = entry.storageResource;
     if (index !== undefined) {
       capacity[index] += BigInt(rules.base_capacity[index]) * (2n ** BigInt(level) - 1n);
-      minimum[index] = constructionCost(entry, Math.min(level + 1, rules.max_level), settings)[index];
+      minimum[index] = constructionCost(entry, Math.min(level + 1, entry.maxLevel), settings)[index];
     } else {
       entry.capacity.forEach((value, resource) => {capacity[resource] += BigInt(value) * BigInt(level);});
     }

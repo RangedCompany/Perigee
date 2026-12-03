@@ -17,14 +17,23 @@ export type Settings = Record<FactorKey, string> & {
   galaxies: number; systems: number; positions: number; extra_fields: number;
   offline: boolean; offline_limit_hours: number | null; admin: boolean; overrides: Overrides;
 };
-export interface Building {
+export type LevelCost = {
+  costFormula: "exponential" | "level_scaled_exponential";
+  costMultiplier: string | readonly string[];
+  maxLevel: number;
+};
+export type CostDefinition = {
+  baseCosts: readonly (number | bigint)[];
+  roundingMode: "floor" | "ceil";
+} & (LevelCost | {costFormula: "fixed"});
+
+export type Building = CostDefinition & LevelCost & {
   id: string;
   name: string;
   english_name: string;
   description: string;
   kind: "production" | "energy" | "storage" | "facility";
-  cost: Triple<number>;
-  growth: Triple<[number, number]>;
+  baseCosts: Triple<number>;
   seconds: number;
   output: Triple<number>;
   demand: number;
@@ -34,7 +43,7 @@ export interface Building {
   storageResource?: 0 | 1 | 2;
   requires: Record<string, number>;
   legacy?: boolean;
-}
+};
 export interface BuildingEffect {
   kind: "production" | "storage" | "power" | "consumption";
   resource: "alloy" | "silica" | "volatiles" | "energy";

@@ -17,6 +17,8 @@ Les règles v1 disposent de leur propre jeu de tests. Les calculateurs externes 
 
 Les scénarios v2 couvrent aussi la sélection Hubble, le départ à 500/500/0, le maintien des règles d’une partie v1, la construction en déficit, le réglage de la production et les vues séparées de développement.
 
+Les tests v3 couvrent les trois formules de coût, l’arrondi avant cumul, le contrôle des niveaux et quantités, les grands nombres et les prix de niveau 1 et 2 de tous les bâtiments. Pour les règles v2 et v3, un test relit un chantier mis en file après redémarrage, compare le prix affiché au débit puis vérifie que le remboursement et la relance d’un ordre périmé ne prélèvent ou ne remboursent aucune ressource deux fois.
+
 La file est vérifiée à dix ordres. Les tests comparent le total exact, le débit différé, le retrait sans remboursement d’un ordre non payé et le réveil hors ligne dès que les ressources suffisent. Le navigateur vérifie la navigation par coordonnées et le retour de la dernière galaxie et du dernier système aux premiers.
 
 Les nouveaux essais couvrent les fractions par minute, la saturation à débit nul ou positif, la capacité isolée de chaque bastion, le remboursement d’une démolition annulée et la conservation des réserves au-delà d’un plafond réduit. Le navigateur vérifie l’infobulle, les trois bastions, la démolition depuis la fiche et les curseurs regroupés dans Rendements.

@@ -1,5 +1,11 @@
 # Historique
 
+## Équilibrage économique v3
+
+- Coefficients de coûts harmonisés pour les nouveaux univers. Les parties v1 et v2 gardent leur économie et leurs chantiers.
+- Calcul exact partagé par les devis, la file, le débit et les plafonds de stockage. Trois formules disponibles pour les futurs registres.
+- Audit et simulations du niveau 1 au niveau 100 dans le [rapport d’équilibrage](docs/equilibrage-v3.md).
+
 ## Galeries de bâtiments
 
 - La vignette du chantier actif affiche sa progression, le temps restant et le niveau visé. Les raccourcis lancent une construction ou l’ajoutent à la file.

@@ -4,17 +4,18 @@ import { withSeparateStorage } from "./storage.js";
 import { fusion } from "./fusion.js";
 import { universePresets, type PresetId } from "./universe-presets.js";
 import v1 from "./v1.js";
+import { withV3Costs } from "./v3.js";
 
 export interface Registry {
   version: number; resources: ["alloy", "silica", "volatiles"];
   constructionUsesEconomySpeed: boolean;
   starting_stock: [number, number, number]; base_hourly: [number, number, number];
-  base_capacity: [number, number, number]; base_power: number; max_level: number; base_fields: number;
+  base_capacity: [number, number, number]; base_power: number; base_fields: number;
   homeDiameter: number;
   settings: Settings; buildings: Building[];
 }
 
-export const currentRules: Registry = {
+const v2: Registry = {
   ...v1,
   version: 2,
   constructionUsesEconomySpeed: true,
@@ -25,10 +26,12 @@ export const currentRules: Registry = {
   base_fields: 163,
   settings: {...v1.settings, galaxies: 9, systems: 499, positions: 15},
   buildings: [...withSeparateStorage(v1.buildings.map(entry => entry.id === "cryopump"
-    ? {...entry, cost: [110, 55, 0], requires: {}} : entry)), fusion],
+    ? {...entry, baseCosts: [110, 55, 0], requires: {}} : entry)), fusion],
 };
+export const currentRules: Registry = {...v2, version: 3, buildings: withV3Costs(v2.buildings)};
 const registries = new Map<number, Registry>([
   [v1.version, {...v1, buildings: [...withSeparateStorage(v1.buildings), fusion]}],
+  [v2.version, v2],
   [currentRules.version, currentRules],
 ]);
 export function registry(version: number) {
