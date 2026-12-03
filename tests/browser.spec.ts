@@ -111,6 +111,8 @@ test("détail des réserves au survol et démolition depuis la fiche", async ({p
   await expect(vaults.getByRole("button", {name: "Bastion de volatils · niveau 0"})).toBeVisible();
   await expect(page.locator(".building-section > h2")).toHaveText(["Mines", "Bastions", "Énergie"]);
   const reactorTile = page.getByRole("region", {name: "Énergie"}).getByRole("button", {name: "Réacteur de fusion · niveau 0"});
+  await expect(reactorTile).toHaveAttribute("data-unavailable", "");
+  await expect(reactorTile).toHaveAccessibleDescription("Prérequis incomplets.");
   await expect(reactorTile.locator("img")).toHaveAttribute("src", "/media/assets/buildings/fusion.thumb.webp");
   await reactorTile.click();
   const reactor = page.getByRole("article", {name: "Réacteur de fusion"});
@@ -229,7 +231,10 @@ test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, re
     await page.getByRole("button", {name: `Ajouter à la file Fonderie orbitale niveau ${level}`, exact: true}).click();
   }
   await expect(page.getByRole("heading", {name: /File de construction 10 \/ 10/})).toBeVisible();
-  await expect(mines.getByRole("button", {name: "Mise en file rapide de Fonderie orbitale vers le niveau 11"})).toBeDisabled();
+  const fullQueue = mines.getByRole("button", {name: "Mise en file rapide de Fonderie orbitale vers le niveau 11"});
+  await expect(fullQueue).toBeDisabled();
+  await expect(fullQueue).toHaveCSS("background-image", /repeating-linear-gradient/);
+  await expect(mines.getByRole("button", {name: "Fonderie orbitale · niveau 0"})).toHaveAccessibleDescription("La file est pleine.");
   const layout = await page.evaluate(() => ({
     height: document.documentElement.scrollHeight,
     viewport: window.innerHeight,
@@ -266,12 +271,13 @@ test("hachure un chantier sans réserves et le démarre après mise en file", as
   await page.goto("/#facilities");
   await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
   await page.getByRole("link", {name: "Installations", exact: true}).click();
-  await expect(page.getByRole("button", {name: "Institut des sciences · niveau 0"}).locator(".tile-stripes")).toHaveCount(0);
+  await expect(page.locator('.building-tile[aria-label="Institut des sciences · niveau 0"][data-unavailable]')).toHaveCount(0);
   await request.post(`${address}/build`, {data: {colony, building: "institute", level: 1}});
   const before = await (await request.post(`${address}/advance`, {data: {seconds: 95}})).json();
   const institute = page.getByRole("button", {name: "Institut des sciences · niveau 1"});
   await expect(institute).toHaveAccessibleDescription("Réserves insuffisantes pour démarrer.");
-  await expect(institute.locator(".tile-stripes")).toHaveCSS("background-image", /repeating-linear-gradient/);
+  await expect(institute).toHaveAttribute("data-unavailable", "");
+  expect(await institute.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toContain("repeating-linear-gradient");
   await institute.screenshot({path: testInfo.outputPath("institut-hachure.png")});
   const quickAdd = page.getByRole("button", {name: "Mise en file rapide de Institut des sciences vers le niveau 2"});
   await expect(quickAdd).toBeEnabled();
@@ -314,10 +320,10 @@ test("construit l’institut puis annule et termine une recherche illustrée", a
   await page.getByLabel("Univers", {exact: true}).selectOption(String(id));
   await page.getByRole("link", {name: "Recherche", exact: true}).click();
   await expect(page.locator(".research-groups .building-tile")).toHaveCount(16);
-  await expect(page.locator(".research-groups .tile-stripes")).toHaveCount(16);
+  await expect(page.locator(".research-groups .building-tile[data-unavailable]")).toHaveCount(16);
   const optics = page.getByRole("button", {name: "Optique cohérente", exact: true});
   await expect(optics).toHaveAccessibleDescription("Institut des sciences niveau 1 requis.");
-  await expect(optics.locator(".tile-stripes")).toHaveCSS("background-image", /repeating-linear-gradient/);
+  expect(await optics.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toContain("repeating-linear-gradient");
   await optics.click();
   const launch = page.getByRole("button", {name: "Rechercher le niveau 1"});
   await expect(launch).toBeDisabled();
@@ -329,7 +335,7 @@ test("construit l’institut puis annule et termine une recherche illustrée", a
 
   await page.getByRole("link", {name: "Recherche", exact: true}).click();
   await optics.click();
-  await expect(optics.locator(".tile-stripes")).toHaveCount(0);
+  await expect(optics).not.toHaveAttribute("data-unavailable");
   const image = page.getByRole("region", {name: "Fiche de recherche"}).locator("img");
   await expect(image).toHaveAttribute("src", "/media/assets/research/optics.webp");
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);

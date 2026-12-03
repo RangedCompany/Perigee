@@ -170,7 +170,7 @@ function Queue({colony, send, now, showResourceLink = false}: {
           <div className="queue-job"><strong title={name(job.building)}>{name(job.building)}</strong>
             <small title="Délai avant démarrage">{job.operation === "demolish" ? "▼ " : ""}Niv. {job.level} · {job.start_ms === null
               ? "En attente" : remaining(job.start_ms)}</small></div>
-          <div className="queue-actions">{job.warning && <span className="funding-stripes queue-warning" title={job.warning}
+          <div className="queue-actions">{job.warning && <span className="queue-warning" title={job.warning}
             role="img" aria-label={job.warning} />}
           <button className="quiet queue-dismiss" aria-label={`Retirer ${name(job.building)} niveau ${job.level}`} title="Retirer"
             onClick={() => send("cancelQueued", {colony: colony.id, event: job.id})}>×</button></div>
@@ -286,20 +286,18 @@ function ResearchView({snapshot, colony, art, sampled, send, busy}: {
     <div className="building-groups research-groups">
       {(Object.entries(researchGroups) as [ResearchOffer["group"], string][]).map(([group, label]) =>
         <section key={group} className="panel building-section" aria-label={label}><h2>{label}</h2>
-          <div className="building-tiles">{colony.research_offers.filter(item => item.group === group).map(item => {
-            const blocker = item.level <= item.maxLevel && active?.technology !== item.id ? item.reason : null;
-            return <button type="button" className="building-tile" key={item.id} aria-pressed={item.id === selected}
+          <div className="building-tiles">{colony.research_offers.filter(item => item.group === group).map(item =>
+            <button type="button" className="building-tile" key={item.id} aria-pressed={item.id === selected}
               onClick={() => {
                 select(item.id);
                 if ((detail.current?.getBoundingClientRect().bottom ?? 0) <= 0) detail.current?.scrollIntoView();
               }} aria-label={item.name} aria-controls="research-detail"
-              title={blocker ?? undefined} aria-description={blocker ?? undefined}>
+              data-unavailable={item.reason ? "" : undefined}
+              title={item.reason ?? undefined} aria-description={item.reason ?? undefined}>
               <Picture art={art} id={item.id} />
-              {blocker && <span className="funding-stripes tile-stripes" aria-hidden="true" />}
               <span className="tile-label">{item.name}</span>
               <span className="tile-level">{levels[item.id] ?? 0}</span>
-            </button>;
-          })}</div>
+            </button>)}</div>
         </section>)}
     </div>
     {history.length > 0 && <section className="panel"><h2>Historique des recherches</h2>
@@ -440,17 +438,17 @@ function BuildingGallery({title, colony, art, groups, actions, quickAction, now,
         <h2>{label}</h2>
         <div className="building-tiles">{items.map(building => {
           const level = colony.levels[building.id] ?? 0;
-          const funding = quickAction ? fundingHint(colony, building) : undefined;
+          const unavailable = quickAction ? building.reason ?? fundingHint(colony, building) : undefined;
           const job = colony.construction?.payload.building === building.id ? colony.construction : null;
           const remaining = job ? Math.max(0, job.due_ms - now) : 0;
           return <div className="building-tile-wrap" key={building.id}><button type="button" className="building-tile"
-            title={funding ? `${building.name} · ${funding}` : building.name}
-            aria-label={`${building.name} · niveau ${level}`} aria-description={funding}
+            title={unavailable ? `${building.name} · ${unavailable}` : building.name}
+            data-unavailable={unavailable ? "" : undefined}
+            aria-label={`${building.name} · niveau ${level}`} aria-description={unavailable}
             aria-pressed={selected?.id === building.id} aria-controls="building-stage"
             ref={element => {if (element) tiles.current.set(building.id, element); else tiles.current.delete(building.id);}}
             onClick={() => setSelectedId(building.id)}>
             <Picture art={art} id={building.id} />
-            {funding && <span className="funding-stripes tile-stripes" aria-hidden="true" />}
             <span className="tile-label">{building.name}</span><strong className="tile-level" aria-hidden="true">{level}</strong>
           </button>
             {job && <div className="tile-construction">

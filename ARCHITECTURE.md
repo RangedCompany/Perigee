@@ -55,4 +55,6 @@ Le calculateur de coûts utilise les définitions du registre avant l’arrondi 
 
 Fastify écoute sur `127.0.0.1` et vérifie l’hôte et l’origine. La fermeture contrôlée attend la fin des écritures et sauvegarde les ancres temporelles. Un verrou fichier empêche deux processus de simulation ou une restauration simultanée sur la même base. Les sauvegardes utilisent l’API native de copie SQLite.
 
+Le client applique un motif hachuré commun aux contrôles désactivés et aux vignettes de galerie marquées `data-unavailable`. Les vignettes restent consultables et exposent le motif du blocage dans leur description accessible.
+
 La stratégie de packaging Electron est consignée dans [docs/packaging.md](docs/packaging.md).
