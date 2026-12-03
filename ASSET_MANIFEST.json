@@ -9,8 +9,8 @@
       "optimized": "assets/planets/aster.webp",
       "thumbnail": "assets/planets/aster.thumb.webp",
       "format": "PNG",
-      "width": 1200,
-      "height": 1200,
+      "width": 1254,
+      "height": 1254,
       "aspect": "1:1",
       "transparent": true,
       "description": "Disque basaltique bleu acier avec nappes de nuages, bordure atmosphérique cyan et terminateur visible.",
@@ -19,7 +19,7 @@
       "consistency": "Palette Périgée. Éclairage dominant en haut à gauche, aucune marque, composition lisible en miniature.",
       "prompt": "Illustration originale pour le jeu Périgée. Rendu orbital photoréaliste, disque de planète basaltique bleu acier entier et centré, atmosphère cyan fine, lumière incidente depuis le coin supérieur gauche, face nocturne détaillée, disque détouré sur fond transparent, sans anneaux, sans texte. Éclairage physique, science-fiction industrielle réaliste, grande lisibilité en miniature.",
       "priority": 1,
-      "status": "Placeholder"
+      "status": "Integrated"
     },
     {
       "id": "foundry",
@@ -109,9 +109,9 @@
       "optimized": "assets/buildings/vault.webp",
       "thumbnail": "assets/buildings/vault.thumb.webp",
       "format": "PNG",
-      "width": 1200,
-      "height": 675,
-      "aspect": "16:9",
+      "width": 1672,
+      "height": 941,
+      "aspect": "1672:941",
       "transparent": false,
       "description": "Entrepôt blindé avec portes et voies de manutention.",
       "art_direction": "Science-fiction industrielle réaliste, bleu acier, accents ambre, matières lisibles et éclairage physique.",
@@ -119,7 +119,7 @@
       "consistency": "Palette Périgée. Éclairage dominant en haut à gauche, aucune marque, composition lisible en miniature.",
       "prompt": "Illustration originale pour le jeu Périgée. Bastion logistique industriel ancré dans un massif de basalte, sas de fret et rails de manutention, silhouettes de conteneurs à l’échelle, acier peint bleu et lumière ambre, sujet centré, sans texte. Éclairage physique, science-fiction industrielle réaliste, grande lisibilité en miniature.",
       "priority": 2,
-      "status": "Placeholder"
+      "status": "Integrated"
     },
     {
       "id": "fabricator",
@@ -219,6 +219,26 @@
       "height": 941,
       "aspect": "1672:941",
       "prompt": "Use case: stylized-concept. Asset type: original building card illustration for Périgée, a local space strategy game. A fusion power plant seen from three-quarter perspective on a rocky lunar industrial site. Dominant horizontal toroidal reactor inside exposed steel framing with one concise amber-white luminous ring visible through thick inspection glass. Large sealed muted jade fuel pipes and cylindrical volatile tanks connect to the reactor. Grounded engineering, hard science fiction realistic environment art, steel-blue hull, cool sky and amber accent. Strong instantly recognizable silhouette, full-bleed landscape 16:9 composition with focal subject centered in middle half, readable in a shallow UI crop. No text, logo, watermark, people or UI.",
+      "status": "Integrated"
+    },
+    {
+      "id": "colony_panorama",
+      "name": "Plateau de la colonie",
+      "category": "scenes",
+      "file": "assets/scenes/colony_panorama.png",
+      "optimized": "assets/scenes/colony_panorama.webp",
+      "thumbnail": "assets/scenes/colony_panorama.thumb.webp",
+      "format": "PNG",
+      "transparent": false,
+      "description": "Colonie modulaire éclairée à l’ambre sur un plateau de basalte glacé.",
+      "art_direction": "Science-fiction industrielle réaliste, bleu pétrole, roche sombre et éclairage cuivré.",
+      "visual_requirements": "Panorama dégagé, colonie au centre droit, horizon lisible.",
+      "consistency": "Palette Périgée. Architecture modulaire et lumière physique.",
+      "prompt": "Wide original Périgée landscape. A modular colony with amber-lit gantries, a slender antenna and a landing pad on an icy basalt plateau. Slate-grey rocks, petrol-blue shadows, fog, sunrise. No text or UI.",
+      "priority": 1,
+      "width": 2172,
+      "height": 724,
+      "aspect": "3:1",
       "status": "Integrated"
     }
   ]

@@ -7,7 +7,7 @@ Jeu de stratégie spatiale solo en français. Établissez une colonie, gérez se
 1. Installez Node.js 24 ou 26 LTS si nécessaire.
 2. Lancez `INSTALL.bat` pour installer les paquets npm, compiler et exécuter les tests.
 3. Lancez `START.bat`. Le jeu s’ouvre sur [127.0.0.1:8765](http://127.0.0.1:8765).
-4. Créez un univers avec **Classique ×1** ou **Hubble FR**. Depuis **Ressources**, lancez une fonderie ou un champ photovoltaïque. **Installations** regroupe les équipements de soutien. **Rendements** règle les bâtiments actifs et **Journal** conserve les chantiers terminés ou annulés.
+4. Créez un univers avec **Classique ×1** ou **Hubble FR**. Dans **Ressources**, sélectionnez une vignette pour ouvrir sa fiche agrandie et lancer un chantier. **Installations** et **Rendements** utilisent la même galerie pour les équipements de soutien et les réglages des bâtiments actifs. Le **Journal** conserve les chantiers terminés ou annulés.
 5. Lancez `STOP.bat` pour enregistrer l’horloge et arrêter le serveur proprement.
 
 Après installation, Node.js et un navigateur suffisent. Fastify sert l’interface compilée et SQLite est intégré à Node.js. Le jeu fonctionne hors connexion.

@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CONSTRUCTION_LIMIT, type Action, type Asset, type BuildingEffect, type Colony, type GalaxySystem,
   type Offer, type Snapshot, type World, type WorldSummary } from "../../packages/shared/index.js";
 import { serverFactors, universePresets, type PresetId } from "../../packages/game-data/universe-presets.js";
@@ -218,25 +218,15 @@ function ProductionControl({colony, building, saved, send}: {colony: number; bui
   </form>;
 }
 
-function BuildingCard({colony, building, art, send}: {colony: Colony; building: Offer; art: Asset[]; send: Send}) {
-  const level = colony.levels[building.id] ?? 0;
+function BuildingActions({colony, building, send}: {colony: Colony; building: Offer; send: Send}) {
   const demolition = building.demolition;
   const prerequisites = Object.entries(building.requires)
     .map(([id, minimum]) => `${colony.buildings.find(item => item.id === id)?.name} niv. ${minimum}`);
   const actionLabel = colony.construction || colony.queued.length || building.funding_warning
     ? "Ajouter à la file" : "Construire";
-  return <article className={`card ${building.kind}`}>
-    <header className="card-header">
-      <div className="card-art" aria-hidden="true"><Picture art={art} id={building.id} /></div>
-      <div className="card-title"><h2>{building.name}</h2><span>Niv. {level}</span></div>
-      <details className="card-disclosure">
-        <summary aria-label={`Détails de ${building.name}`} title="Détails">i</summary>
-        <div className="card-popover"><p>{building.description}</p>
-          {prerequisites.length > 0 && <p>Requiert {prerequisites.join(", ")}</p>}
-          {building.reason && <p>{building.reason}</p>}
-        </div>
-      </details>
-    </header>
+  return <>
+    <dl className="building-duration"><div><dt>Durée · niv. {building.next_level}</dt>
+      <dd><time>{duration(building.duration_ms)}</time></dd></div></dl>
     <div className="card-metrics">
       <Cost values={building.cost} label="Coût de construction" />
       {building.effects.length > 0 && <ul className="gains" aria-label={building.effects.some(effect => effect.kind === "consumption")
@@ -251,7 +241,6 @@ function BuildingCard({colony, building, art, send}: {colony: Colony; building: 
       </ul>}
     </div>
     <div className="card-actions">
-      <time className="detail" title={`Durée pour le niveau ${building.next_level}`}>{duration(building.duration_ms)}</time>
       {building.energy_deficit && <span className="power-hint" title="Énergie après travaux">
         <span className="warning-icon" aria-hidden="true">!</span>
         <span className="sr-only">Énergie après travaux </span><strong>{energyShortfall(building.energy_deficit)}</strong>
@@ -265,18 +254,81 @@ function BuildingCard({colony, building, art, send}: {colony: Colony; building: 
           title="Le chantier devra attendre les réserves ou la résolution de la file."
           aria-label="Démarrage à vérifier">!</span>}
       </div>}
-      {level > 0 && demolition && <details className="card-disclosure demolition">
-        <summary aria-label="Démolir un niveau" title="Démolir un niveau">−</summary>
-        <div className="card-popover">
+      {colony.levels[building.id] > 0 && demolition && <details className="demolition">
+        <summary>Démolir un niveau</summary>
+        <div className="demolition-body">
           <p>Vers le niveau {demolition.level} · {duration(demolition.duration_ms)}</p>
           <Cost values={demolition.cost} label="Coût de démolition" />
           <button className="quiet" disabled={Boolean(demolition.reason)}
             onClick={() => send("demolish", {colony: colony.id, building: building.id, level: demolition.level})}>
             Programmer la démolition
           </button>
+          {demolition.reason && <p>{demolition.reason}</p>}
         </div>
       </details>}
-    </div></article>;
+    </div>
+    {prerequisites.length > 0 && <p className="building-note">Requiert {prerequisites.join(", ")}</p>}
+    {building.reason && <p className="building-note">{building.reason}</p>}
+  </>;
+}
+
+function BuildingGallery({title, colony, art, groups, actions, footer}: {
+  title: string; colony: Colony; art: Asset[]; groups: {label: string; items: Offer[]}[];
+  actions: (building: Offer) => ReactNode; footer?: ReactNode;
+}) {
+  const [selectedId, setSelectedId] = useState<string>();
+  const tiles = useRef(new Map<string, HTMLButtonElement>());
+  const heading = useRef<HTMLHeadingElement>(null);
+  const selected = groups.flatMap(group => group.items).find(building => building.id === selectedId);
+  const close = () => {
+    setSelectedId(undefined);
+    if (selected) tiles.current.get(selected.id)?.focus();
+  };
+  useEffect(() => {
+    if (selectedId) heading.current?.focus();
+  }, [selectedId]);
+  return <div className="building-gallery" onKeyDown={event => {
+    if (selected && event.key === "Escape") {
+      event.preventDefault();
+      close();
+    }
+  }}>
+    <div className="building-stage panel" id="building-stage">
+      <header className="stage-header"><h1>{title}</h1><span>{colony.name}</span></header>
+      {selected ? <article className="building-detail" key={selected.id} aria-labelledby="selected-building">
+        <div className="building-portrait"><Picture art={art} id={selected.id} type="optimized" /></div>
+        <div className="building-info">
+          <div className="building-title">
+            <h2 id="selected-building" tabIndex={-1} ref={heading}>{selected.name}</h2>
+            <span className="building-level">Niv. {colony.levels[selected.id] ?? 0}</span>
+            <button type="button" className="quiet stage-close" aria-label="Fermer la fiche" onClick={close}>×</button>
+          </div>
+          {actions(selected)}
+          <p className="building-note">{selected.description}</p>
+        </div>
+      </article> : <div className="building-landscape">
+        <Picture art={art} id="colony_panorama" type="optimized" />
+      </div>}
+      {footer && <div className="stage-footer">{footer}</div>}
+    </div>
+    <div className="building-groups">
+      {groups.filter(group => group.items.length > 0).map(({label, items}) => <section
+        className="building-section panel" aria-label={label} key={label}>
+        <h2>{label}</h2>
+        <div className="building-tiles">{items.map(building => {
+          const level = colony.levels[building.id] ?? 0;
+          return <button type="button" key={building.id} className="building-tile"
+            title={building.name} aria-label={`${building.name} · niveau ${level}`}
+            aria-pressed={selected?.id === building.id} aria-controls="building-stage"
+            ref={element => {if (element) tiles.current.set(building.id, element); else tiles.current.delete(building.id);}}
+            onClick={() => setSelectedId(building.id)}>
+            <Picture art={art} id={building.id} />
+            <span className="tile-label">{building.name}</span><strong className="tile-level" aria-hidden="true">{level}</strong>
+          </button>;
+        })}</div>
+      </section>)}
+    </div>
+  </div>;
 }
 
 function ConstructionView({world, colony, art, sampled, send, facilities}: {
@@ -285,14 +337,11 @@ function ConstructionView({world, colony, art, sampled, send, facilities}: {
   const visible = colony.buildings.filter(building => (building.kind === "facility") === facilities
     && (!building.legacy || colony.levels[building.id] || colony.construction?.payload.building === building.id
       || colony.queued.some(job => job.building === building.id)));
-  const cards = (kind: Offer["kind"]) => <div className="building-grid">{visible.filter(building => building.kind === kind)
-    .map(building => <BuildingCard key={`${colony.id}/${building.id}`} colony={colony} building={building} art={art} send={send} />)}</div>;
-  return <><h1>{facilities ? "Installations" : "Ressources"}</h1>
-    {facilities ? cards("facility") : <>
-      <section className="building-section" aria-labelledby="mine-section"><h2 id="mine-section">Mines</h2>{cards("production")}</section>
-      <section className="building-section" aria-labelledby="storage-section"><h2 id="storage-section">Bastions</h2>{cards("storage")}</section>
-      <section className="building-section" aria-labelledby="energy-section"><h2 id="energy-section">Énergie</h2>{cards("energy")}</section>
-    </>}
+  const categories = facilities ? [["facility", "Équipements"]] : [["production", "Mines"], ["storage", "Bastions"], ["energy", "Énergie"]];
+  const groups = categories.map(([kind, label]) => ({label, items: visible.filter(building => building.kind === kind)}));
+  return <><BuildingGallery title={facilities ? "Installations" : "Ressources"} colony={colony} art={art}
+    groups={groups} actions={building => <BuildingActions colony={colony} building={building} send={send} />}
+    footer={!facilities && <a href="#production">Régler la production ↗</a>} />
     <Queue world={world} colony={colony} sampled={sampled} send={send} />
   </>;
 }
@@ -312,7 +361,7 @@ function PlanetPanel({colonies, active, art, choose}: {
   </aside>;
 }
 
-function GalaxyView({world, colony, select}: {world: World; colony: Colony; select: (id: number) => void}) {
+function GalaxyView({world, colony, art, select}: {world: World; colony: Colony; art: Asset[]; select: (id: number) => void}) {
   const [address, setAddress] = useState({galaxy: colony.galaxy, system: colony.system});
   const [galaxyText, setGalaxyText] = useState(String(address.galaxy));
   const [systemText, setSystemText] = useState(String(address.system));
@@ -369,27 +418,26 @@ function GalaxyView({world, colony, select}: {world: World; colony: Colony; sele
           const occupied = result.colonies.find(item => item.position === position);
           return <tr key={position}><th scope="row">{position}</th><td>
             {occupied ? <button className="galaxy-planet" onClick={() => select(occupied.id)}>
-              <span className="planet-orb" aria-hidden="true" />{occupied.name}</button> : "—"}</td>
+              <span className="planet-orb"><Picture art={art} id="aster" /></span>{occupied.name}</button> : "—"}</td>
             <td>{occupied ? "Votre colonie" : "Position libre"}</td></tr>;
         })}</tbody></table>}
   </section></>;
 }
 
-function ProductionView({colony, send}: {colony: Colony; send: Send}) {
+function ProductionView({colony, art, send}: {colony: Colony; art: Asset[]; send: Send}) {
   const adjustable = colony.buildings.filter(building => building.can_set_output && colony.levels[building.id] > 0);
-  return <><h1>Rendements</h1>
+  return <>
+    <BuildingGallery title="Rendements" colony={colony} art={art}
+      groups={[{label: "Bâtiments réglables", items: adjustable}]}
+      actions={building => {
+        const saved = colony.percentages[building.id] ?? 100;
+        return <ProductionControl key={saved} colony={colony.id} building={building} saved={saved} send={send} />;
+      }}
+      footer={!adjustable.length && <p>Aucun bâtiment réglable. <a href="#industry">Ouvrir les ressources ↗</a></p>} />
     <section className="panel inset"><h2>Bilan énergétique</h2>
       <dl className="telemetry"><div><dt>Production</dt><dd>{qty(rationalFloor(colony.power.generated))}</dd></div>
         <div><dt>Consommation</dt><dd>{qty(rationalFloor(colony.power.demand))}</dd></div>
         <div><dt>Rendement disponible</dt><dd>{colony.power.efficiency} %</dd></div></dl></section>
-    {adjustable.length ? <div className="building-grid">{adjustable.map(building => {
-      const saved = colony.percentages[building.id] ?? 100;
-      return <section className="panel inset" key={`${colony.id}/${building.id}`}>
-        <h2>{building.name}</h2><ProductionControl key={saved}
-          colony={colony.id} building={building} saved={saved} send={send} /></section>;
-    })}</div> : <section className="panel inset">
-      <p>Aucun bâtiment réglable. <a href="#industry">Construire dans Ressources ↗</a></p>
-    </section>}
   </>;
 }
 
@@ -606,15 +654,15 @@ function App() {
       <div className="rail-footer"><span /> Simulation locale</div>
     </aside>
     <div className="deck"><Resources colony={colony} /><div id="notice" role="status">{error}</div>
-      <main aria-busy={loading} className={page === "industry" || page === "facilities" ? "development-view" : undefined}>
+      <main aria-busy={loading} className={["industry", "facilities", "production"].includes(page) ? "development-view" : undefined}>
         {loading ? <p>Connexion au serveur local…</p> :
           page === "setup" || !state || !colony ? <Setup art={art} submit={data => void mutate("create", data)} showError={setError} busy={busy} /> :
           page === "overview" ? <Overview snapshot={state} colony={colony} art={art} sampled={sampled} send={send} /> :
           page === "journal" ? <Journal colony={colony} /> :
           page === "admin" ? <Admin snapshot={state} send={send} /> :
-          page === "galaxy" ? <GalaxyView key={state.universe.id} world={state.universe} colony={colony} select={chooseColony} /> :
-          page === "production" ? <ProductionView colony={colony} send={send} /> :
-          <ConstructionView world={state.universe} colony={colony} sampled={sampled} art={art} send={send}
+          page === "galaxy" ? <GalaxyView key={state.universe.id} world={state.universe} colony={colony} art={art} select={chooseColony} /> :
+          page === "production" ? <ProductionView key={colony.id} colony={colony} art={art} send={send} /> :
+          <ConstructionView key={`${page}/${colony.id}`} world={state.universe} colony={colony} sampled={sampled} art={art} send={send}
             facilities={page === "facilities"} />}
       </main>
     </div>

@@ -23,6 +23,6 @@ Les nouveaux essais couvrent les fractions par minute, la saturation à débit n
 
 Les tests de fusion vérifient l’épuisement exact du carburant, la puissance soutenable à stock nul et la prévision d’une pénurie pour un chantier en attente. Playwright vérifie l’ordre des sections, la position fixe de la section Mines après ajout d’ordres et l’affichage du coût horaire en volatils.
 
-Playwright vérifie aussi la hauteur de la page Ressources à 1280 × 720 avec les dix chantiers affichés. Les tests de stockage couvrent tous les niveaux, les coefficients personnalisés et la capacité d’un bastion encore en file.
+Playwright vérifie aussi le chargement du panorama, la sélection d’une vignette, l’illustration agrandie, la fermeture avec retour du focus et la hauteur de la page Ressources à 1280 × 720 avec les dix chantiers affichés. Les tests de stockage couvrent tous les niveaux, les coefficients personnalisés et la capacité d’un bastion encore en file.
 
 La validation initiale sous Windows a aussi vérifié l’ouverture depuis `START.bat`, la copie SQLite pendant une partie, l’arrêt, la restauration dans une base de test et la reprise d’un chantier avec ses coûts et réserves.

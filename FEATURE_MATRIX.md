@@ -16,7 +16,7 @@
 | Vue de commandement | Ressources, rendement énergétique, planète, coordonnées et télémétrie, file de chantier, historique et comptes à rebours | Vérifiée |
 | Vue de commandement | Sélection multi-planètes et lunes, mouvements et alertes de flotte, files de recherches et d’unités | À implémenter |
 | Économie | Production de base, industrie, rendement par bâtiment, position, température, modulation et plafonds de stockage | Testée |
-| Interface de développement | Vues Ressources, Installations et Rendements, chantier commun, icônes de ressources, gains utiles, avertissement énergétique | Vérifiée |
+| Interface de développement | Galerie illustrée et fiche agrandie dans Ressources, Installations et Rendements, chantier commun, gains et avertissement énergétique | Vérifiée |
 | Économie avancée | Réacteur de fusion et consommation de volatils, y compris à l’épuisement du stock | Testée |
 | Économie avancée | Génération orbitale, extraction auxiliaire, commerce et bonus d’empire | À implémenter |
 | Bâtiments | Prérequis, parcelles, file de dix, coût total, prévision des réserves et remboursement | Vérifiée |

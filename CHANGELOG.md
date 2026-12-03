@@ -1,5 +1,11 @@
 # Historique
 
+## Galeries de bâtiments
+
+- Panorama de la colonie et vignettes dans Ressources, Installations et Rendements. La sélection ouvre une fiche agrandie au-dessus de la galerie.
+- Coûts, délais, effets, construction, démolition et réglages accessibles depuis les fiches. Fermeture par le bouton ou avec Échap.
+- Illustrations originales du plateau de la colonie, d’Aster et de l’ancien bastion logistique.
+
 ## Fiches compactes et stockage
 
 - Miniatures de 58 × 34 pixels et file de dix chantiers sur deux rangées à 1280 × 720.

@@ -18,8 +18,15 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await expect(page.getByText("En pause", {exact: false})).toBeVisible();
 
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
+  const foundryTile = page.getByRole("button", {name: /Fonderie orbitale · niveau/});
+  await expect(page.locator(".building-landscape img")).toHaveJSProperty("complete", true);
+  expect(await page.locator(".building-landscape img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await foundryTile.press("Enter");
+  await expect(foundryTile).toHaveAttribute("aria-pressed", "true");
   const first = page.getByRole("button", {name: "Construire Fonderie orbitale niveau 1"});
   const foundry = page.getByRole("article").filter({has: page.getByRole("heading", {name: "Fonderie orbitale"})});
+  await expect(foundry.locator("img")).toHaveAttribute("src", "/media/assets/buildings/foundry.webp");
+  await expect(foundry.getByRole("heading")).toBeFocused();
   const gains = foundry.getByRole("list", {name: "Gains au prochain niveau"});
   await expect(gains.getByRole("listitem")).toHaveCount(1);
   await expect(gains.getByText("+48", {exact: true})).toBeVisible();
@@ -27,13 +34,22 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await expect(foundry.getByTitle("Énergie après travaux")).toContainText("−9");
   await expect(page.getByRole("heading", {name: "Atelier de fabrication"})).toHaveCount(0);
   await page.screenshot({path: testInfo.outputPath("ressources.png")});
+  await page.keyboard.press("Escape");
+  await expect(foundryTile).toBeFocused();
+  await expect(foundry).toHaveCount(0);
   await page.getByRole("link", {name: "Installations", exact: true}).click();
+  const workshop = page.getByRole("button", {name: /Atelier de fabrication · niveau/});
+  await workshop.click();
   await expect(page.getByRole("heading", {name: "Atelier de fabrication"})).toBeVisible();
+  await expect(page.getByRole("article").locator("img")).toHaveAttribute("src", "/media/assets/facilities/fabricator.webp");
+  await page.getByRole("button", {name: "Fermer la fiche"}).click();
+  await expect(workshop).toBeFocused();
   await expect(page.getByRole("heading", {name: "Fonderie orbitale"})).toHaveCount(0);
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
   const reserves = page.getByRole("banner", {name: "Réserves de la colonie"});
   const stocks = reserves.locator(".reserve-details > div > strong");
   await expect(stocks).toHaveText(["500", "500", "0"]);
+  await foundryTile.click();
   await first.click();
   await expect(page.getByText("Niveau 1 en construction")).toBeVisible();
   await expect(stocks.first()).toHaveText("405");
@@ -52,6 +68,7 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await page.reload();
   await expect(page.getByText(/Terminé · T\+/)).toBeVisible();
   await page.getByRole("link", {name: "Rendements", exact: true}).click();
+  await foundryTile.click();
   const slider = page.getByRole("slider");
   await slider.focus();
   await slider.press("Home");
@@ -59,8 +76,14 @@ test("crée un univers, annule un chantier, construit et retrouve le journal", a
   await expect(slider).toHaveValue("0");
   await expect(page.getByRole("button", {name: "Appliquer"})).toBeDisabled();
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
+  await foundryTile.click();
   await expect(page.getByRole("slider")).toHaveCount(0);
   await expect(foundry.getByTitle("Énergie après travaux")).toHaveCount(0);
+  await page.setViewportSize({width: 390, height: 844});
+  const portrait = await foundry.locator(".building-portrait").boundingBox();
+  const title = await foundry.getByRole("heading").boundingBox();
+  expect(portrait!.y + portrait!.height).toBeLessThan(title!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
 });
@@ -82,20 +105,24 @@ test("détail des réserves au survol et démolition depuis la fiche", async ({p
   await expect(detail).toContainText("0,5");
   await expect(detail).toContainText("Capacité maximale");
   await expect(detail).toContainText("Plein dans");
-  await expect(page.getByRole("heading", {name: "Bastion d’alliage"})).toBeVisible();
-  await expect(page.getByRole("heading", {name: "Bastion de silice"})).toBeVisible();
-  await expect(page.getByRole("heading", {name: "Bastion de volatils"})).toBeVisible();
-  await expect(page.locator("main > section > h2")).toHaveText(["Mines", "Bastions", "Énergie", /File de construction\s*0 \/ 10/]);
-  const reactor = page.getByRole("region", {name: "Énergie"}).getByRole("article")
-    .filter({has: page.getByRole("heading", {name: "Réacteur de fusion"})});
+  const vaults = page.getByRole("region", {name: "Bastions"});
+  await expect(vaults.getByRole("button", {name: /Bastion d’alliage/})).toBeVisible();
+  await expect(vaults.getByRole("button", {name: /Bastion de silice/})).toBeVisible();
+  await expect(vaults.getByRole("button", {name: /Bastion de volatils/})).toBeVisible();
+  await expect(page.locator(".building-section > h2")).toHaveText(["Mines", "Bastions", "Énergie"]);
+  const reactorTile = page.getByRole("region", {name: "Énergie"}).getByRole("button", {name: /Réacteur de fusion/});
+  await expect(reactorTile.locator("img")).toHaveAttribute("src", "/media/assets/buildings/fusion.thumb.webp");
+  await reactorTile.click();
+  const reactor = page.getByRole("article", {name: "Réacteur de fusion"});
   await expect(reactor.getByText("−11", {exact: true})).toBeVisible();
-  await expect(reactor.locator("img")).toHaveAttribute("src", "/media/assets/buildings/fusion.thumb.webp");
+  await expect(reactor.locator("img")).toHaveAttribute("src", "/media/assets/buildings/fusion.webp");
   await request.post(`${address}/build`, {
     data: {colony: paused.colonies[0].id, building: "foundry", level: 1},
   });
   await request.post(`${address}/advance`, {data: {seconds: 36}});
+  await page.getByRole("button", {name: "Fonderie orbitale · niveau 1"}).click();
   const foundry = page.getByRole("article").filter({has: page.getByRole("heading", {name: "Fonderie orbitale"})});
-  await foundry.getByLabel("Démolir un niveau", {exact: true}).click();
+  await foundry.getByText("Démolir un niveau", {exact: true}).click();
   await expect(foundry.getByRole("list", {name: "Coût de démolition"})).toBeVisible();
   await foundry.getByRole("button", {name: "Programmer la démolition"}).click();
   await expect(page.getByText("Démolition vers le niveau 0")).toBeVisible();
@@ -118,6 +145,7 @@ test("configuration personnalisée, arrêt automatique du chantier et WebSocket"
   await expect(page.getByRole("link", {name: "Console"})).toHaveCount(0);
   const id = Number(await page.getByLabel("Univers", {exact: true}).inputValue());
   await page.getByRole("link", {name: "Ressources", exact: true}).click();
+  await page.getByRole("button", {name: "Fonderie orbitale · niveau 0"}).click();
   await page.getByRole("button", {name: "Construire Fonderie orbitale niveau 1"}).click();
   await expect(page.getByText("Niveau 1 en construction")).toBeVisible();
   await expect(page.getByText("Niveau 1 en construction")).toBeHidden({timeout: 4800});
@@ -164,6 +192,7 @@ test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, re
   await expect(panel.getByRole("button", {name: /Aster/})).toHaveAttribute("aria-pressed", "true");
   await expect(panel.getByText("Emplacement libre")).toHaveCount(3);
   const mines = page.getByRole("region", {name: "Mines"});
+  await mines.getByRole("button", {name: "Fonderie orbitale · niveau 0"}).click();
   const minesTop = await mines.evaluate(element => (element as HTMLElement).offsetTop);
   for (let level = 1; level <= 4; level++) {
     const action = level === 1 ? "Construire" : "Ajouter à la file";
@@ -182,13 +211,15 @@ test("enfile plusieurs constructions puis parcourt la galaxie", async ({page, re
   const layout = await page.evaluate(() => ({
     height: document.documentElement.scrollHeight,
     viewport: window.innerHeight,
-    thumbnail: document.querySelector(".card-art")?.getBoundingClientRect().width,
+    thumbnail: document.querySelector(".building-tile")?.getBoundingClientRect().width ?? 0,
+    portrait: document.querySelector(".building-portrait")?.getBoundingClientRect().width ?? 0,
     sections: [...document.querySelectorAll("main > section")].map(node => [node.querySelector("h2")?.textContent,
       node.getBoundingClientRect().height, node.getBoundingClientRect().width]),
   }));
   await page.screenshot({path: testInfo.outputPath("ressources-compactes.png")});
   expect(layout.height, JSON.stringify(layout.sections)).toBe(layout.viewport);
-  expect(layout.thumbnail).toBeLessThan(80);
+  expect(layout.thumbnail).toBeGreaterThanOrEqual(90);
+  expect(layout.portrait).toBeGreaterThan(2 * layout.thumbnail);
   await page.getByRole("link", {name: "Galaxie", exact: true}).click();
   await expect(page.getByRole("table").getByRole("button", {name: "Aster"})).toBeVisible();
   await page.getByLabel("Galaxie", {exact: true}).fill("3");
